@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror -pedantic -std=c11
 
 TARGET = ifj26
-SRCS = main.c parser.c
+SRCS = src/main.c src/parser.c
 OBJS = $(SRCS:.c=.o)
 
 .PHONY: all build clean format
@@ -14,11 +14,11 @@ build: $(TARGET)
 $(TARGET): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $(OBJS)
 
-%.o: %.c
+src/%.o: src/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 format:
-	clang-format -i --style=file *.c *.h
+	clang-format -i --style=file src/*.c src/*.h
 
 clean:
 	rm -f $(OBJS) $(TARGET)
