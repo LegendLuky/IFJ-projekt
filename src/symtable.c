@@ -1,7 +1,10 @@
 #include "symtable.h"
+#include "temp_hash.c"
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 TTable *table_ctor(int capacity) {
     // kontrola zda je požadovaná kapacita tabulky platná
@@ -57,7 +60,7 @@ int search_symbol(TTable *table, char *key) {
     int index;
     // TODO - dodělat hash funkci
     // index = hash(key);
-
+    index = murmur3_32((const uint8_t *)key, strlen(key), 0);
     // uložíme index, na kterém začínáme hledat
     int start_index = index;
     // hledáme dokud nenarazíme na symbol se stejným klíčem nebo dokud jsme
@@ -87,6 +90,7 @@ void insert_symbol(TTable *table, char *key, char *type) {
     int index;
     // TODO - dodělat hash funkci
     // index = hash(key);
+    index = murmur3_32((const uint8_t *)key, strlen(key), 0);
 
     while (!table->data[index % table->capacity].free) {
         // zvol jiný index podle pravidla
