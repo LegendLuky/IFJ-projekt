@@ -1,6 +1,6 @@
 #include "semantics.h"
 
-bool type_assignment(data_type target, data_type source) {
+bool check_type_assignment(data_type target, data_type source) {
 
     if (target == source) {
 
@@ -15,7 +15,8 @@ bool type_assignment(data_type target, data_type source) {
     return false;
 }
 
-data_type operation_output(data_type first, data_type second, char operation) {
+data_type binary_operation_output(data_type first, data_type second,
+                                  char operation) {
 
     if (operation == '+') {
 
@@ -67,4 +68,40 @@ data_type operation_output(data_type first, data_type second, char operation) {
     }
 
     return TYPE_UNKNOWN;
+}
+
+bool check_relation_operation(data_type first, data_type second,
+                              char *operation) {
+    // operátory <, <=, >, >=
+    if (strcmp(operation, "<") == 0 || strcmp(operation, "<=") == 0 ||
+        strcmp(operation, ">") == 0 || strcmp(operation, ">=") == 0) {
+
+        if (first == TYPE_STRING && second == TYPE_STRING) {
+            return true;
+        }
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
+            (first == TYPE_DOUBLE && second == TYPE_INT) ||
+            (first == TYPE_INT && second == TYPE_INT) ||
+            (first == TYPE_DOUBLE && second == TYPE_DOUBLE)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    // operátory ==, !=
+    if (strcmp(operation, "==") == 0 || strcmp(operation, "!=") == 0) {
+        if (first == second) {
+            return true;
+        }
+
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
+            (first == TYPE_DOUBLE && second == TYPE_INT)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    return false;
 }

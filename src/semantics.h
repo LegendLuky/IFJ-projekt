@@ -31,8 +31,7 @@ typedef enum {
  * @return True/false podle toho, zda je přiřazení v pořádku
 
  */
-
-bool type_assignment(data_type target, data_type source);
+bool check_type_assignment(data_type target, data_type source);
 
 /**
 
@@ -49,7 +48,24 @@ bool type_assignment(data_type target, data_type source);
  * @return Výsledný datový typ po provedení operace
 
  */
+data_type binary_operation_output(data_type first, data_type second,
+                                  char operation);
 
-data_type operation_output(data_type first, data_type second, char operation);
+/**
+
+ * @brief Rozhoduje zda je porovnání dvou proměnných v pořádku
+
+ *
+
+ * @param first První proměnná
+
+ * @param second Druhá proměnná
+
+ * @param operation Relační operace
+
+ * @return True/false podle toho, zda je porovnání v pořádku
+ */
+bool check_relation_operation(data_type first, data_type second,
+                              char *operation);
 
 #endif
