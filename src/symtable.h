@@ -2,6 +2,15 @@
 #include <stdbool.h>
 
 /**
+ * @brief Struktura popisující v stav indexu v tabulce
+ */
+typedef enum {
+    FREE,   /**< Položka je aktuálně volná a nebyla nikdy předtím obsazená */
+    TAKEN,  /**< Položka je aktuálně obsazená */
+    DELETED /**< Položka je aktuálně volná, ale dříve už byla obsazená */
+} TB_index_state;
+
+/**
  * @brief Struktura uchovávající informace o daném symbolu
  * @param *key Klíč symbolu
  * @param *type Datový typ symbolu
@@ -12,7 +21,7 @@
 typedef struct {
     char *key;
     char *type;
-    bool free;
+    TB_index_state state;
 } TData;
 
 /**

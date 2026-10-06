@@ -6,6 +6,11 @@
 #include <stdlib.h>
 #include <string.h>
 
+/*****************************************************************************
+ * TODO: časem udělat jinou hash funkci
+ *       Dále taky dodělat dynamické chování tabulky (zvětšování/zmenšování)
+ *****************************************************************************/
+
 TTable *table_ctor(int capacity) {
     // kontrola zda je požadovaná kapacita tabulky platná
     if (capacity < 2) {
@@ -37,7 +42,7 @@ TTable *table_ctor(int capacity) {
 
     // nastav všechny indexy v tabulce jako volné
     for (int i = 0; i < table->capacity; i++) {
-        table->data[i].free = true;
+        table->data[i].state = FREE;
     }
 
     return table;
@@ -57,20 +62,34 @@ int search_symbol(TTable *table, char *key) {
         exit(99);
     }
 
-    int index;
+    unsigned int index;
     // TODO - dodělat hash funkci
     // index = hash(key);
     index = murmur3_32((const uint8_t *)key, strlen(key), 0);
     // uložíme index, na kterém začínáme hledat
-    int start_index = index;
-    // hledáme dokud nenarazíme na symbol se stejným klíčem nebo dokud jsme
-    // nedošli znovu na start index
+    unsigned int start_index = index;
 
-    while (!(strcmp(table->data[index % table->capacity].key, key)) &&
-           (index != start_index + table->capacity)) {
-        index++;
+    // prohledáváme jen pokud daný index aktuálně je nebo alespoň jednou už byl
+    // obsazen
+    if (table->data[index % table->capacity].state != FREE) {
+        // pokud bychom náhodou začínali na DELETED položce, inkrementuj dokud
+        // nenarazíš na první TAKEN
+        for (; (index != start_index + table->capacity) &&
+               table->data[index % table->capacity].state != TAKEN;
+             index++)
+            ;
+
+        // hledáme dokud nenarazíme na symbol se stejným klíčem
+        for (; strcmp(table->data[index % table->capacity].key, key); index++) {
+            // nebo dokud jsme nedošli znovu na start index
+            for (; (index != start_index + table->capacity) &&
+                   table->data[index % table->capacity].state != TAKEN;
+                 index++)
+                ;
+            // pokud je položka na aktuálním indexu volná, inkrementuj dokud
+            // nenarazíš na další neprázdnou položku
+        }
     }
-
     // pokud jsme se dostali zpět na start index => symbol se v tabulce
     // nenachází
     if (index == start_index + table->capacity) {
@@ -78,7 +97,7 @@ int search_symbol(TTable *table, char *key) {
     }
 
     // pokud jsme symbol našli, vrátíme jeho index
-    return index;
+    return index % table->capacity;
 }
 
 void insert_symbol(TTable *table, char *key, char *type) {
@@ -88,18 +107,18 @@ void insert_symbol(TTable *table, char *key, char *type) {
         exit(99);
     }
 
-    int index;
+    unsigned int index;
     // TODO - dodělat hash funkci
     // index = hash(key);
     index = murmur3_32((const uint8_t *)key, strlen(key), 0);
 
-    while (!table->data[index % table->capacity].free) {
+    while (table->data[index % table->capacity].state == TAKEN) {
         // zvol jiný index podle pravidla
         index++;
     }
 
     // jakmile si našel volný index, ulož data o symbolu
-    table->data[index % table->capacity].free = false;
+    table->data[index % table->capacity].state = TAKEN;
     table->data[index % table->capacity].key = key;
     table->data[index % table->capacity].type = type;
     inc_data_count(table); // zvyš počet uložených symbolů o 1
@@ -112,10 +131,10 @@ void delete_symbol(TTable *table, char *key) {
         exit(99);
     }
 
-    int index = search_symbol(table, key); // najdi symbol v tabulce
-    if (index != -1) {                     // pokud symbol byl nalezen
-        table->data[index].free = true;    // nastav tuto položku jako volnou
-        dec_data_count(table);             // sniž počet uložených symbolů o 1
+    int index = search_symbol(table, key);  // najdi symbol v tabulce
+    if (index != -1) {                      // pokud symbol byl nalezen
+        table->data[index].state = DELETED; // nastav tuto položku jako smazanou
+        dec_data_count(table);              // sniž počet uložených symbolů o 1
     }
 }
 
