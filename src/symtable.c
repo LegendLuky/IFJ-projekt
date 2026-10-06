@@ -1,5 +1,5 @@
 #include "symtable.h"
-#include "temp_hash.c"
+#include "temp_hash.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,8 +9,8 @@
 TTable *table_ctor(int capacity) {
     // kontrola zda je požadovaná kapacita tabulky platná
     if (capacity < 2) {
-        printf(stderr,
-               "Neplatná velikost tabulky. Tabulka nebyla inicializována.\n");
+        fprintf(stderr,
+                "Neplatná velikost tabulky. Tabulka nebyla inicializována.\n");
         exit(99);
     }
 
@@ -19,7 +19,7 @@ TTable *table_ctor(int capacity) {
 
     // kontrola zda se podařila alokace
     if (table == NULL) {
-        printf(stderr, "Nepodařilo se alokovat paměť pro tabulku\n");
+        fprintf(stderr, "Nepodařilo se alokovat paměť pro tabulku\n");
         exit(99);
     }
 
@@ -27,7 +27,7 @@ TTable *table_ctor(int capacity) {
 
     // kontrola zda se podařila alokace
     if (table->data == NULL) {
-        printf(stderr, "Nepodařilo se alokovat paměť pro tabulku\n");
+        fprintf(stderr, "Nepodařilo se alokovat paměť pro tabulku\n");
         exit(99);
     }
 
@@ -53,7 +53,7 @@ void table_dtor(TTable *table) {
 int search_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL) {
-        printf(stderr, "Tabulka neexistuje\n");
+        fprintf(stderr, "Tabulka neexistuje\n");
         exit(99);
     }
 
@@ -65,7 +65,8 @@ int search_symbol(TTable *table, char *key) {
     int start_index = index;
     // hledáme dokud nenarazíme na symbol se stejným klíčem nebo dokud jsme
     // nedošli znovu na start index
-    while ((table->data[index % table->capacity].key != key) &&
+
+    while (!(strcmp(table->data[index % table->capacity].key, key)) &&
            (index != start_index + table->capacity)) {
         index++;
     }
@@ -83,7 +84,7 @@ int search_symbol(TTable *table, char *key) {
 void insert_symbol(TTable *table, char *key, char *type) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL) {
-        printf(stderr, "Tabulka neexistuje\n");
+        fprintf(stderr, "Tabulka neexistuje\n");
         exit(99);
     }
 
@@ -98,16 +99,16 @@ void insert_symbol(TTable *table, char *key, char *type) {
     }
 
     // jakmile si našel volný index, ulož data o symbolu
-    table->data[index].free = false;
-    table->data[index].key = key;
-    table->data[index].type = type;
+    table->data[index % table->capacity].free = false;
+    table->data[index % table->capacity].key = key;
+    table->data[index % table->capacity].type = type;
     inc_data_count(table); // zvyš počet uložených symbolů o 1
 }
 
 void delete_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL) {
-        printf(stderr, "Tabulka neexistuje\n");
+        fprintf(stderr, "Tabulka neexistuje\n");
         exit(99);
     }
 
@@ -122,7 +123,7 @@ TData get_data(TTable *table, char *key) {
     int index = search_symbol(table, key);
     // kontrola zda se symbol v tabulce nachází
     if (index == -1) {
-        printf(stderr, "Tento symbol se v tabulce nenachází.\n");
+        fprintf(stderr, "Tento symbol se v tabulce nenachází.\n");
         exit(99);
     }
     return table->data[index];
@@ -133,8 +134,9 @@ TData get_data(TTable *table, char *key) {
 void modify_table_size(TTable *table, int newCapacity) {
     // kontrola zda je nová kapacita tabulky platná
     if (newCapacity < 2) {
-        printf("Neplatná velikost tabulky. Tabulka zůstává při své původní "
-               "velikosti.\n");
+        fprintf(stderr,
+                "Neplatná velikost tabulky. Tabulka zůstává při své původní "
+                "velikosti.\n");
     } else {
         table->capacity = newCapacity;
     }

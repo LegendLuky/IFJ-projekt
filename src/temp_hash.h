@@ -1,3 +1,4 @@
+#pragma once
 /****************************************************************************
  *POZNÁMKA: Tato hash funkce je pouze dočasná a tedy i soubor, aby tabulka
  * fungovala, časem bude nahrazena jinou vhodnější hash funkcí a bude navíc
