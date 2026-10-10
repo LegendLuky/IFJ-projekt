@@ -1,26 +1,74 @@
 #ifndef SEMANTICS_H
-
 #define SEMANTICS_H
 
-#include <stdbool.h>
+#include "token.h"
 
+// Enum reprezentující datový typ
 typedef enum {
-
     TYPE_INT,
-
     TYPE_DOUBLE,
-
     TYPE_STRING,
-
     TYPE_UNIT,
+} DataType;
 
-    TYPE_UNKNOWN
+// Aritmetické operátory
+typedef enum {
+    MATH_ADD, // +
+    MATH_SUB, // -
+    MATH_MUL, // *
+    MATH_DIV // /
+} MathOp;
 
-} data_type;
+// Porovnávací operátory
+typedef enum {
+    REL_EQ,  // ==
+    REL_NEQ, // !=
+    REL_LT,  // <
+    REL_GT,  // >
+    REL_LTE, // <=
+    REL_GTE, // >=
+} RelOp;
 
 /**
 
- * @brief Rozhoduje, zda je přirazení dvou datových typů kompatibilní
+ * @brief Převede token na datový typ
+
+ *
+
+ * @param token Převáděný token
+
+ * @return Datový typ po převodu
+ */
+DataType token_to_data_type(TokenType token);
+
+/**
+
+ * @brief Převede token na matematickou operaci
+
+ *
+
+ * @param token Převáděný token
+
+ * @return Matematická operace po převodu
+ */
+MathOp token_to_math_op(TokenType token);
+
+/**
+
+ * @brief Převede token na relační operaci
+
+ *
+
+ * @param token Převáděný token
+
+ * @return Relační operace po převodu
+ */
+RelOp token_to_rel_op(TokenType token);
+
+
+/**
+
+ * @brief Rozhoduje, zda je přirazení dvou datových typů kompatibilní (pokud ne, ukončí překlad s chybou)
 
  *
 
@@ -28,10 +76,8 @@ typedef enum {
 
  * @param source Zdrojová proměnná
 
- * @return True/false podle toho, zda je přiřazení v pořádku
-
  */
-bool check_type_assignment(data_type target, data_type source);
+void check_type_assignment(DataType target, DataType source);
 
 /**
 
@@ -48,12 +94,12 @@ bool check_type_assignment(data_type target, data_type source);
  * @return Výsledný datový typ po provedení operace
 
  */
-data_type binary_operation_output(data_type first, data_type second,
-                                  char operation);
+DataType math_operation_output(DataType first, DataType second,
+                                  MathOp operation);
 
 /**
 
- * @brief Rozhoduje zda je porovnání dvou proměnných v pořádku
+ * @brief Rozhoduje zda je porovnání dvou proměnných v pořádku (pokud ne, ukončí překlad s chybou)
 
  *
 
@@ -62,10 +108,9 @@ data_type binary_operation_output(data_type first, data_type second,
  * @param second Druhá proměnná
 
  * @param operation Relační operace
-
- * @return True/false podle toho, zda je porovnání v pořádku
+ 
  */
-bool check_relation_operation(data_type first, data_type second,
-                              char *operation);
+void check_relation_operation(DataType first, DataType second,
+                              RelOp operation);
 
 #endif
