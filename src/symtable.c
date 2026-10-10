@@ -19,6 +19,7 @@ TTable *table_ctor(int capacity) {
         exit(99);
     }
 
+    // alokace pro strukturu tabulky
     TTable *table;
     table = malloc(sizeof(TTable));
 
@@ -28,6 +29,7 @@ TTable *table_ctor(int capacity) {
         exit(99);
     }
 
+    // alokace pro jednotlivé symboly
     table->data = malloc(sizeof(TData) * capacity);
 
     // kontrola zda se podařila alokace
@@ -49,8 +51,20 @@ TTable *table_ctor(int capacity) {
 }
 
 void table_dtor(TTable *table) {
+    // uvolnění paměti klíčů a typů
+    for (int index = 0;
+         index < table->capacity && table->data[index].state != FREE; index++) {
+        if (table->data[index].state == TAKEN) {
+            free(table->data[index].key);
+            free(table->data[index].type);
+        }
+    }
+
+    // uvolnění paměti symbolů
     free(table->data);
     table->data = NULL;
+
+    // uvolnění paměti struktury tabulky
     free(table);
     table = NULL;
 }
@@ -72,39 +86,32 @@ int search_symbol(TTable *table, char *key) {
     // prohledáváme jen pokud daný index aktuálně je nebo alespoň jednou už byl
     // obsazen
     if (table->data[index % table->capacity].state != FREE) {
-        // pokud bychom náhodou začínali na DELETED položce, inkrementuj dokud
-        // nenarazíš na první TAKEN
-        for (; (index != start_index + table->capacity) &&
-               table->data[index % table->capacity].state != TAKEN;
-             index++)
-            ;
-
-        // hledáme dokud nenarazíme na symbol se stejným klíčem
-        for (; strcmp(table->data[index % table->capacity].key, key); index++) {
-            // nebo dokud jsme nedošli znovu na start index
-            for (; (index != start_index + table->capacity) &&
-                   table->data[index % table->capacity].state != TAKEN;
-                 index++)
-                ;
-            // pokud je položka na aktuálním indexu volná, inkrementuj dokud
-            // nenarazíš na další neprázdnou položku
+        for (; (index < start_index + table->capacity) &&
+               (table->data[index % table->capacity].state != FREE);
+             index++) {
+            if (!(strcmp(table->data[index % table->capacity].key, key)) &&
+                (table->data[index % table->capacity].state == TAKEN)) {
+                return index % table->capacity;
+            }
         }
     }
-    // pokud jsme se dostali zpět na start index => symbol se v tabulce
-    // nenachází
-    if (index == start_index + table->capacity) {
-        return -1;
-    }
+    return -1;
 
     // pokud jsme symbol našli, vrátíme jeho index
     return index % table->capacity;
 }
 
-void insert_symbol(TTable *table, char *key, char *type) {
+bool insert_symbol(TTable *table, char *key, char *type) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL) {
         fprintf(stderr, "Tabulka neexistuje\n");
         exit(99);
+    }
+
+    // kontrola, zda se symbol nenachází již v tabulce
+    if (search_symbol(table, key) != -1) {
+        // pokud ano, jedná se o duplicitu
+        return false;
     }
 
     unsigned int index;
@@ -112,6 +119,8 @@ void insert_symbol(TTable *table, char *key, char *type) {
     // index = hash(key);
     index = murmur3_32((const uint8_t *)key, strlen(key), 0);
 
+    // TODO - vyřešit zacyklení při plné tabulce - resp. přidat dynamické
+    // chování tabulky
     while (table->data[index % table->capacity].state == TAKEN) {
         // zvol jiný index podle pravidla
         index++;
@@ -119,9 +128,22 @@ void insert_symbol(TTable *table, char *key, char *type) {
 
     // jakmile si našel volný index, ulož data o symbolu
     table->data[index % table->capacity].state = TAKEN;
-    table->data[index % table->capacity].key = key;
-    table->data[index % table->capacity].type = type;
+    table->data[index % table->capacity].key = strdup(key);
+    if (table->data[index % table->capacity].key == NULL) {
+        fprintf(
+            stderr,
+            "Nepodařilo se alokovat paměť pro klíč - symbol nebyl uložen\n.");
+        exit(99);
+    }
+    table->data[index % table->capacity].type = strdup(type);
+    if (table->data[index % table->capacity].type == NULL) {
+        fprintf(stderr,
+                "Nepodařilo se alokovat paměť pro typ - typ nebyl uložen\n.");
+        exit(99);
+    }
     inc_data_count(table); // zvyš počet uložených symbolů o 1
+    // pokud jsme došli sem, vložení bylo úspěšné
+    return true;
 }
 
 void delete_symbol(TTable *table, char *key) {
@@ -133,6 +155,8 @@ void delete_symbol(TTable *table, char *key) {
 
     int index = search_symbol(table, key);  // najdi symbol v tabulce
     if (index != -1) {                      // pokud symbol byl nalezen
+        free(table->data[index].key);       // uvolni paměť pro klíč
+        free(table->data[index].type);      // uvolní paměť pro typ
         table->data[index].state = DELETED; // nastav tuto položku jako smazanou
         dec_data_count(table);              // sniž počet uložených symbolů o 1
     }

@@ -62,8 +62,9 @@ int search_symbol(TTable *table, char *key);
  * @param *table Tabulka, do které se vloží symbol
  * @param *key Klíč pro daný symbol
  * @param *type Datový typ symbolu
+ * @return true/false - chybu obvykle při duplicitním vložení
  */
-void insert_symbol(TTable *table, char *key, char *type);
+bool insert_symbol(TTable *table, char *key, char *type);
 
 /**
  * @brief Odstraní symbol z tabulky
