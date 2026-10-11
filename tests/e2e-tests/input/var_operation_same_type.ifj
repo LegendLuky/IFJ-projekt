@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main def main(): Unit =
+    var x = 10
+    var y = 20
+    var z = 5
+
+    z = x + y * z
+
+    print(z)
+    print("\n")
