@@ -5,6 +5,9 @@ TARGET = ifj26
 SRCS = src/main.c src/parser.c
 OBJS = $(SRCS:.c=.o)
 
+TEST_TARGET = test_parser
+TEST_SRCS = src/parser.c tests/test_parser.c
+
 .PHONY: all build clean format
 
 all: build
@@ -21,4 +24,8 @@ format:
 	clang-format -i --style=file src/*.c src/*.h
 
 clean:
-	rm -f $(OBJS) $(TARGET)
+	rm -f $(OBJS) $(TARGET) test_parser.exe
+
+test: $(TEST_SRCS)
+	$(CC) $(CFLAGS) $^ -o $(TEST_TARGET)
+	./$(TEST_TARGET)

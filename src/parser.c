@@ -1,75 +1,13 @@
 #include "parser.h"
+#include "token.h"
 #include <stddef.h>
+#include <stdio.h>
 
+#define SYNTAX_ERROR 2
 
+static Token current_token;
 
-// ============================================================================
-// SIMULACE LEXERU - Dočasný kód před napojením reálného scanneru
-// ============================================================================
-
-typedef enum {
-    TOKEN_EOF = 0,
-    SYNTAX_ERROR = 2,
-    
-    // Klíčová slova
-    TOKEN_IMPORT,
-    TOKEN_DEF,
-    TOKEN_VAL,
-    TOKEN_VAR,
-    TOKEN_IF,
-    TOKEN_ELSE,
-    TOKEN_THEN,
-    TOKEN_WHILE,
-    TOKEN_DO,
-    TOKEN_RETURN,
-    TOKEN_INT,
-    TOKEN_DOUBLE,
-    TOKEN_STRING,
-    TOKEN_UNIT,
-    
-    // Identifikátory a literály
-    TOKEN_IDENTIFIER,
-    TOKEN_INT_LITERAL,
-    TOKEN_DOUBLE_LITERAL,
-    TOKEN_STRING_LITERAL,
-    
-    // Operátory a oddělovače
-    TOKEN_MAIN,      // @main
-    TOKEN_DOT,       // .
-    TOKEN_ASTERISK,  // *
-    TOKEN_LPAREN,    // (
-    TOKEN_RPAREN,    // )
-    TOKEN_COLON,     // :
-    TOKEN_SEMICOLON, // ;
-    TOKEN_ASSIGN,    // =
-    TOKEN_COMMA,     // ,
-    TOKEN_EOL        // Konec řádku
-} TokenType;
-
-typedef struct {
-    TokenType type;
-    char *attribute; // Pro text identifikátorů nebo literálů
-} Token;
-
-// Globální (nebo statická) proměnná představující aktuálně načtený token
-static Token current_token = { .type = TOKEN_EOF, .attribute = NULL };
-
-// Simulace funkce pro posun na další token
-static void get_next_token(void) {
-    // Zatím nedělá nic
-}
-static Token peek_next_token(void) {
-    // Zatím nedělá nic
-}
-
-// ============================================================================
-// KONEC SIMULACE
-// ============================================================================
-
-
-
-
-//Prototypy privátních funkcí parseru
+// Prototypy privátních funkcí parseru
 static int parse_program(void);
 static int parse_prolog(void);
 static int parse_function_list(void);
@@ -93,60 +31,69 @@ static int parse_return_from_function(void);
 static int parse_if_statement(void);
 static int parse_while_statement(void);
 
-//Precedenční parser výrazů
+// Precedenční parser výrazů
 static int parse_expression(void);
 
-//Hlavní vstupní bod parseru
+// Hlavní vstupní bod parseru
 int parse(void) {
+    current_token = get_next_token();
     return parse_program();
 }
-
 
 /**
  * Počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>
  */
 static int parse_program() {
     int res = parse_prolog();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
     res = parse_function_list();
-    if(res != 0) {
+    if (res != 0) {
         return res;
+    }
+
+    // Po skončení všech funkcí musíme stát na konci souboru
+    if (current_token.type != TOKEN_EOF) {
+        return SYNTAX_ERROR;
     }
 
     return 0;
 }
-
 
 /**
  * Kontrola importu na začátku programu
  */
 static int parse_prolog() {
-    if(current_token.type != TOKEN_IMPORT) {
-        return SYNTAX_ERROR;
-    }
-    get_next_token();
 
-    if(current_token.type != TOKEN_IDENTIFIER) {
+    if (current_token.type != TOKEN_IMPORT) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_DOT) {
+    if (current_token.type != TOKEN_IDENTIFIER) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_ASTERISK) {
+    if (current_token.type != TOKEN_DOT) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
+
+    if (current_token.type != TOKEN_MUL) {
+        return SYNTAX_ERROR;
+    }
+    current_token = get_next_token();
+
+    // Přeskočení EOL za importem
+    if (current_token.type == TOKEN_EOL) {
+        current_token = get_next_token();
+    }
 
     return 0;
 }
-
 
 /**
  * Zpracování seznamu definicí funkcí
@@ -154,12 +101,12 @@ static int parse_prolog() {
 static int parse_function_list() {
 
     int res = parse_function_definition();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
     res = parse_function_next();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
@@ -171,53 +118,53 @@ static int parse_function_list() {
  */
 static int parse_function_definition() {
     int res = parse_main_optional();
-    if(res != 0) {
+    if (res != 0) {
         return SYNTAX_ERROR;
     }
 
-    //Kontrola klíčového slova "def"
-    if(current_token.type != TOKEN_DEF) {
+    // Kontrola klíčového slova "def"
+    if (current_token.type != TOKEN_DEF) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    //Kontrola názvu funkce
-    if(current_token.type != TOKEN_IDENTIFIER) {
+    // Kontrola názvu funkce
+    if (current_token.type != TOKEN_IDENTIFIER) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    //Kontrola závorky
-    if(current_token.type != TOKEN_LPAREN) {
+    // Kontrola závorky
+    if (current_token.type != TOKEN_LBRACKET) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    //zpracování parametrů
+    // zpracování parametrů
     res = parse_parameters_optional();
-    if(res != 0) {
+    if (res != 0) {
         return SYNTAX_ERROR;
     }
 
-    //Kontrola závorky
-    if(current_token.type != TOKEN_RPAREN) {
+    // Kontrola závorky
+    if (current_token.type != TOKEN_RBRACKET) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
-    
-    //Zpracování návratového typu
+    current_token = get_next_token();
+
+    // Zpracování návratového typu
     res = parse_return_type_optional();
-    if(res != 0) {
+    if (res != 0) {
         return SYNTAX_ERROR;
     }
 
-    //Kontrola "="
-    if(current_token.type != TOKEN_ASSIGN) {
+    // Kontrola "="
+    if (current_token.type != TOKEN_ASSIGN) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    //Zpracování těla funkce
+    // Zpracování těla funkce
     return parse_body();
 }
 
@@ -225,17 +172,17 @@ static int parse_function_definition() {
  * Rekurzivní zpracování všech funkcí v seznamu
  */
 static int parse_function_next() {
-    //Pokračuji pokud je další token "def" nebo "@main"
-    if(current_token.type == TOKEN_DEF || current_token.type == TOKEN_MAIN) {
+    // Pokračuji pokud je další token "def" nebo "@main"
+    if (current_token.type == TOKEN_DEF || current_token.type == TOKEN_MAIN) {
         int res = parse_function_definition();
-        if(res != 0) {
+        if (res != 0) {
             return res;
         }
 
         return parse_function_next();
     }
 
-    //Žádné další funkce
+    // Žádné další funkce
     return 0;
 }
 
@@ -244,11 +191,11 @@ static int parse_function_next() {
  */
 static int parse_main_optional() {
     //@main EOL | @main | ε
-    if(current_token.type == TOKEN_MAIN) {
-        get_next_token();
+    if (current_token.type == TOKEN_MAIN) {
+        current_token = get_next_token();
 
-        if(current_token.type == TOKEN_EOL) {
-            get_next_token();
+        if (current_token.type == TOKEN_EOL) {
+            current_token = get_next_token();
         }
     }
     // Pokud tam @main nebyl, uplatní se pravidlo ε
@@ -260,17 +207,17 @@ static int parse_main_optional() {
  * Volitelný návratový typ funkce
  */
 static int parse_return_type_optional() {
-    //kontrola ":" před typem
-    if(current_token.type == TOKEN_COLON) {
-        get_next_token();
+    // kontrola ":" před typem
+    if (current_token.type == TOKEN_COLON) {
+        current_token = get_next_token();
 
         int res = parse_parameter_type();
-        if(res != 0) {
+        if (res != 0) {
             return res;
         }
     }
 
-    //Funkce je bez návratového typu
+    // Funkce je bez návratového typu
     return 0;
 }
 
@@ -278,23 +225,22 @@ static int parse_return_type_optional() {
  * Volitelné parametry funkce
  */
 static int parse_parameters_optional() {
-    //kontrola zda se nachazi alespoň jeden parametr
+    // kontrola zda se nachazi alespoň jeden parametr
 
-    if(current_token.type == TOKEN_IDENTIFIER) {
+    if (current_token.type == TOKEN_IDENTIFIER) {
 
         int res = parse_parameter();
-        if(res != 0) {
+        if (res != 0) {
             return res;
         }
 
         res = parse_parameter_next();
-        if(res != 0) {
+        if (res != 0) {
             return res;
         }
-
     }
 
-    //Funkce je bez parametrů
+    // Funkce je bez parametrů
     return 0;
 }
 
@@ -302,18 +248,18 @@ static int parse_parameters_optional() {
  * Rekurentní zpracování všech parametrů funkce
  */
 static int parse_parameter_next() {
-    //Kontrola ","
-    if(current_token.type == TOKEN_COMMA) {
-        get_next_token();
+    // Kontrola ","
+    if (current_token.type == TOKEN_COMMA) {
+        current_token = get_next_token();
         int res = parse_parameter();
-        if(res != 0) {
+        if (res != 0) {
             return res;
         }
 
         return parse_parameter_next();
     }
 
-    //Konec parametrů
+    // Konec parametrů
     return 0;
 }
 
@@ -321,18 +267,18 @@ static int parse_parameter_next() {
  * Zpracování jednotlivích parametrů funkce: IDENTIFIER:TYPE
  */
 static int parse_parameter() {
-    if(current_token.type != TOKEN_IDENTIFIER) {
+    if (current_token.type != TOKEN_IDENTIFIER) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_COLON) {
+    if (current_token.type != TOKEN_COLON) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     int res = parse_parameter_type();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
     return 0;
@@ -343,12 +289,12 @@ static int parse_parameter() {
  */
 static int parse_body() {
 
-    if(current_token.type == TOKEN_EOL) {
-        get_next_token();
+    if (current_token.type == TOKEN_EOL) {
+        current_token = get_next_token();
         return parse_block();
     }
 
-    //jednořádkové tělo s výrazem
+    // jednořádkové tělo s výrazem
     return parse_expression();
 }
 
@@ -358,7 +304,7 @@ static int parse_body() {
 static int parse_block() {
 
     int res = parse_statement_list();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
@@ -370,15 +316,15 @@ static int parse_block() {
  */
 static int parse_statement_list() {
     int res = parse_statement();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
     res = parse_statement_next();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
-    
+
     return 0;
 }
 
@@ -386,9 +332,10 @@ static int parse_statement_list() {
  * rekurentní zpracování všech příkazů v seznamu
  */
 static int parse_statement_next() {
-    //Příkazy mohou být odděleny buď EOL, nebo středníkem
-    if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
-        get_next_token();
+    // Příkazy mohou být odděleny buď EOL, nebo středníkem
+    if (current_token.type == TOKEN_EOL ||
+        current_token.type == TOKEN_SEMICOLON) {
+        current_token = get_next_token();
 
         int res = parse_statement();
         if (res != 0) {
@@ -398,7 +345,7 @@ static int parse_statement_next() {
         return parse_statement_next();
     }
 
-    //Konec příkazů
+    // Konec příkazů
     return 0;
 }
 
@@ -406,34 +353,41 @@ static int parse_statement_next() {
  * Rozhodnutí o typu příkazu
  */
 static int parse_statement() {
-    switch(current_token.type) {
-        case TOKEN_VAL:
-        case TOKEN_VAR:
-            return parse_variable_definition();
+    switch (current_token.type) {
+    case TOKEN_VAL:
+    case TOKEN_VAR:
+        return parse_variable_definition();
 
-        case TOKEN_IF:
-            return parse_if_statement();
-        
-        case TOKEN_WHILE:
-            return parse_while_statement();
-        
-        case TOKEN_RETURN:
-            return parse_return_from_function();
-        
-        case TOKEN_IDENTIFIER:
-            if(peek_next_token().type == TOKEN_ASSIGN) {
-                return parse_assignment();
-            }
-            return parse_expression();
+    case TOKEN_IF:
+        return parse_if_statement();
 
-        case TOKEN_INT_LITERAL:
-        case TOKEN_DOUBLE_LITERAL:
-        case TOKEN_STRING_LITERAL:
-        case TOKEN_LPAREN:
-            return parse_expression();
+    case TOKEN_WHILE:
+        return parse_while_statement();
 
-        default:
-            return SYNTAX_ERROR;
+    case TOKEN_RETURN:
+        return parse_return_from_function();
+
+    case TOKEN_IDENTIFIER:
+        if (peek_next_token().type == TOKEN_ASSIGN) {
+            return parse_assignment();
+        }
+        return parse_expression();
+
+    case TOKEN_INT_LITERAL:
+    case TOKEN_DOUBLE_LITERAL:
+    case TOKEN_STRING_LITERAL:
+    case TOKEN_LBRACKET:
+        return parse_expression();
+
+    // Tyto tokeny znamenají konec bloku nebo funkce
+    case TOKEN_ELSE:
+    case TOKEN_EOF:
+    case TOKEN_DEF:
+    case TOKEN_MAIN:
+        return 0;
+
+    default:
+        return SYNTAX_ERROR;
     }
 }
 
@@ -441,26 +395,26 @@ static int parse_statement() {
  * zpracování definice proměnné: var|var IDENTIFIER = expression
  */
 static int parse_variable_definition() {
-    //Proměnná musí začínat "val" nebo "var"
-    if(current_token.type != TOKEN_VAL && current_token.type != TOKEN_VAR) {
+    // Proměnná musí začínat "val" nebo "var"
+    if (current_token.type != TOKEN_VAL && current_token.type != TOKEN_VAR) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_IDENTIFIER) {
+    if (current_token.type != TOKEN_IDENTIFIER) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     int res = parse_variable_type();
-    if(res != 0) {
+    if (res != 0) {
         return res;
     }
 
-    if(current_token.type != TOKEN_ASSIGN) {
+    if (current_token.type != TOKEN_ASSIGN) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     return parse_expression();
 }
@@ -469,13 +423,13 @@ static int parse_variable_definition() {
  * Volitelný typ proměnné
  */
 static int parse_variable_type() {
-    //Kontrola ":"
-    if(current_token.type == TOKEN_COLON) {
-        get_next_token();
+    // Kontrola ":"
+    if (current_token.type == TOKEN_COLON) {
+        current_token = get_next_token();
         return parse_parameter_type();
     }
-    
-    //Proměnná nemá typ
+
+    // Proměnná nemá typ
     return 0;
 }
 
@@ -483,12 +437,11 @@ static int parse_variable_type() {
  * Kontrola datového typu
  */
 static int parse_parameter_type() {
-    if (current_token.type == TOKEN_INT ||
-        current_token.type == TOKEN_DOUBLE ||
+    if (current_token.type == TOKEN_INT || current_token.type == TOKEN_DOUBLE ||
         current_token.type == TOKEN_STRING ||
         current_token.type == TOKEN_UNIT) {
-        
-        get_next_token();
+
+        current_token = get_next_token();
         return 0;
     }
 
@@ -500,15 +453,15 @@ static int parse_parameter_type() {
  */
 static int parse_assignment() {
 
-    if(current_token.type != TOKEN_IDENTIFIER) {
+    if (current_token.type != TOKEN_IDENTIFIER) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_ASSIGN) {
+    if (current_token.type != TOKEN_ASSIGN) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     return parse_expression();
 }
@@ -518,13 +471,15 @@ static int parse_assignment() {
  */
 static int parse_return_from_function() {
 
-    if(current_token.type != TOKEN_RETURN) {
+    if (current_token.type != TOKEN_RETURN) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    // Pokud za return ihned následuje konec příkazu (EOL, středník), jde o samostatný return
-    if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
+    // Pokud za return ihned následuje konec příkazu (EOL, středník), jde o
+    // samostatný return
+    if (current_token.type == TOKEN_EOL ||
+        current_token.type == TOKEN_SEMICOLON) {
         return 0;
     }
 
@@ -533,61 +488,57 @@ static int parse_return_from_function() {
     if (res != 0) {
         return res;
     }
-    
+
     return 0;
 }
 
 /**
- * Zpracování podmíněného příkazu: if expression then EOL <block> EOL else EOL <block>
+ * Zpracování podmíněného příkazu: if expression then EOL <block> EOL else EOL
+ * <block>
  */
 static int parse_if_statement() {
 
-    if(current_token.type != TOKEN_IF) {
+    if (current_token.type != TOKEN_IF) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     int res = parse_expression();
     if (res != 0) {
         return res;
     }
-    
-    if(current_token.type != TOKEN_THEN) {
-        return SYNTAX_ERROR;
-    }
-    get_next_token();
 
-    if(current_token.type != TOKEN_EOL) {
+    if (current_token.type != TOKEN_THEN) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
+
+    if (current_token.type != TOKEN_EOL) {
+        return SYNTAX_ERROR;
+    }
+    current_token = get_next_token();
 
     res = parse_block();
     if (res != 0) {
         return res;
     }
 
-    //Pokud po bloku stojíme na EOL, přeskočíme ho
+    // Pokud po bloku stojíme na EOL, přeskočíme ho
     if (current_token.type == TOKEN_EOL) {
-        get_next_token();
+        current_token = get_next_token();
     }
 
-    if(current_token.type != TOKEN_ELSE) {
+    if (current_token.type != TOKEN_ELSE) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_EOL) {
+    if (current_token.type != TOKEN_EOL) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    res = parse_block();
-    if (res != 0) {
-        return res;
-    }
-
-    return 0;
+    return parse_block();
 }
 
 /**
@@ -595,25 +546,25 @@ static int parse_if_statement() {
  */
 static int parse_while_statement() {
 
-    if(current_token.type != TOKEN_WHILE) {
+    if (current_token.type != TOKEN_WHILE) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
-    
+    current_token = get_next_token();
+
     int res = parse_expression();
     if (res != 0) {
         return res;
     }
 
-    if(current_token.type != TOKEN_DO) {
+    if (current_token.type != TOKEN_DO) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
-    if(current_token.type != TOKEN_EOL) {
+    if (current_token.type != TOKEN_EOL) {
         return SYNTAX_ERROR;
     }
-    get_next_token();
+    current_token = get_next_token();
 
     res = parse_block();
     if (res != 0) {
@@ -626,6 +577,7 @@ static int parse_while_statement() {
  * Vyhodnocení výrazu (předáno precedenčnímu parseru)
  */
 static int parse_expression() {
-    //IDENTIFIER | LITERAL | TERM | CALL
+    // IDENTIFIER | LITERAL | TERM | CALL
+    current_token = get_next_token();
     return 0;
 }
