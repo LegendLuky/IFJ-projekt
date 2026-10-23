@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val x = 10
+    
+    if 10 == x then
+        print("True")
+        print("\n")
+    else 
+        print("False")
+        print("\n")

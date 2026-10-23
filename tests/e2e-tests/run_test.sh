@@ -9,8 +9,10 @@ TEMP_OUT="temp.out"
 
 echo "Spouštění E2E testů..."
 
-for test_file in "$INPUT_DIR"/*.ifj; do
-    base_name=$(basename "$test_file" .ifj)
+find "$INPUT_DIR" -type f -name "*.ifj" | while read -r test_file; do
+
+    rel_path="${test_file#$INPUT_DIR/}"
+    base_name="${rel_path%.ifj}"
 
     expected_rc_file="$EXPECTED_DIR/${base_name}.rc"
     expected_out_file="$EXPECTED_DIR/${base_name}.out"
@@ -24,7 +26,7 @@ for test_file in "$INPUT_DIR"/*.ifj; do
     compiler_rc=$?
 
     if [ "$compiler_rc" -ne "$expected_rc" ]; then
-        echo -e "$base_name: očekávaný chybový kód: $expected_rc, kód vrácený překladače: $compiler_rc"
+        echo -e "$base_name: očekávaný chybový kód: $expected_rc, kód vrácený překladačem: $compiler_rc"
         continue
     fi
 
@@ -36,7 +38,7 @@ for test_file in "$INPUT_DIR"/*.ifj; do
     $INTERPRETER "$TEMP_CODE" > "$TEMP_OUT" 2>/dev/null
     interpreter_rc=$?
 
-    if [ $interpreter_rc -ne 0 ]; then
+    if [ "$interpreter_rc" -ne 0 ]; then
         echo -e "$base_name: chybový kód interpretu: $interpreter_rc"
         continue
     fi

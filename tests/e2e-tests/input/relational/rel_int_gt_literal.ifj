@@ -1,0 +1,10 @@
+import ifj26.*
+
+@main def main(): Unit =
+    
+    if 10 > 5 then
+        print("True")
+        print("\n")
+    else 
+        print("False")
+        print("\n")
