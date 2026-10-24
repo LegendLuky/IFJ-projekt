@@ -1,5 +1,7 @@
 #include "symtable.h"
+#include "error.h"
 #include "temp_hash.h"
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -8,7 +10,6 @@
 
 /*****************************************************************************
  * TODO: časem udělat jinou hash funkci
- *       Dále taky dodělat dynamické chování tabulky (zvětšování/zmenšování)
  *****************************************************************************/
 
 TTable *table_ctor(int capacity) {
@@ -52,29 +53,35 @@ TTable *table_ctor(int capacity) {
     return table;
 }
 
-void table_dtor(TTable **table) {
+void table_dtor(TTable **table_addr) {
     // kontrola, zda pracujeme s platnou tabulkou
-    if (table == NULL) {
+    if (table_addr == NULL || *table_addr == NULL) {
         fprintf(stderr, "Tabulka neexistuje\n");
         return;
     }
 
+    TTable *table = *table_addr;
+
     // uvolnění paměti klíčů a typů
-    for (int index = 0; index < (*table)->capacity; index++) {
-        if ((*table)->data[index].state == TAKEN) {
-            free((*table)->data[index].key);
-            (*table)->data[index].key = NULL;
-            free((*table)->data[index].type);
-            (*table)->data[index].type = NULL;
+    for (int index = 0; index < table->capacity; index++) {
+
+        if (table->data[index].state == TAKEN) {
+
+            free(table->data[index].key);
+            table->data[index].key = NULL;
+
+            free(table->data[index].type);
+            table->data[index].type = NULL;
         }
     }
+
     // uvolnění paměti symbolů
-    free((*table)->data);
-    (*table)->data = NULL;
+    free(table->data);
+    table->data = NULL;
 
     // uvolnění paměti struktury tabulky
-    free((*table));
-    (*table) = NULL;
+    free(table);
+    (*table_addr) = NULL;
 }
 
 int search_symbol(TTable *table, char *key) {
@@ -84,79 +91,109 @@ int search_symbol(TTable *table, char *key) {
         return -2;
     }
 
-    unsigned int index;
-    // TODO - dodělat hash funkci
-    // index = hash(key);
-    index = murmur3_32((const uint8_t *)key, strlen(key), 0);
+    unsigned int index =
+        murmur3_32((const uint8_t *)key, strlen(key), 0) % table->capacity;
 
-    // prohledáváme jen pokud daný index aktuálně je nebo alespoň jednou už byl
-    // obsazen
-    if (table->data[index % table->capacity].state != FREE) {
-        // hledáme dokud jsme nenarazili na první volnou položku nebo na na
-        // konec
-        for (; (table->data[index % table->capacity].state != FREE); index++) {
-            // pokud jsme na platném symbolu, porovnáme klíče
-            if (!(strcmp(table->data[index % table->capacity].key, key)) &&
-                (table->data[index % table->capacity].state == TAKEN)) {
-                // pokud se klíče shodují, vrátíme index symbolu
-                return index % table->capacity;
-            }
+    unsigned int start_index = index; // uložíme si počáteční pozici
+
+    // hledáme dokud jsme nenarazili na konec pole nebo na první volnou položku
+    for (; (index < start_index + table->capacity) &&
+           (table->data[index % table->capacity].state != FREE);
+         index++) {
+        // pokud jsme na platném symbolu, porovnáme klíče
+        if ((table->data[index % table->capacity].state == TAKEN) &&
+            !(strcmp(table->data[index % table->capacity].key, key))) {
+            // pokud se klíče shodují, vrátíme index symbolu
+            return index % table->capacity;
         }
     }
+
     // pokud jsme došli sem, symbol se v tabulce nenachází
+    fprintf(stderr, "Symbol se v tabulce nenachází.\n");
     return -1;
 }
 
-int insert_symbol(TTable *table, char *key, char *type) {
+int insert_symbol(TTable **table_addr, char *key, char *type) {
     // kontrola, zda pracujeme s platnou tabulkou
-    if (table == NULL) {
+    if (table_addr == NULL || *table_addr == NULL) {
         fprintf(stderr, "Tabulka neexistuje\n");
-        return -2;
+        return ERR_INTERNAL;
     }
 
-    if (table->data_count >= table->capacity - 1) {
+    // lokální alias, aby nebylo nutné dělat neustále dvojité dereference
+    TTable *table = *table_addr;
+
+    // spočítáme si aktuální zabranou kapacitu
+    double load_factor =
+        (round(((double)table->data_count / table->capacity) * 1000)) / 10;
+
+    if (load_factor >= 70) {
+        // pokud je tabulka naplněná ze 70% kapacity (nebo více) je čas navýšit
+        // kapacitu
+        printf("Tabulka je naplněna ze %.1f své kapacity. Kapacita se navýší "
+               "na %i.\n",
+               load_factor, table->capacity * 2);
+        // novou tabulku si uložíme bokem, pokud by náhodou selhala alokace
+        TTable *temp_table = modify_table_size(table, table->capacity * 2);
+        if (temp_table != NULL) {
+            // pokud se alokace nové tabulky povedla, můžeme uložit novou adresu
+            // a přepojit lokální alias
+            *table_addr = temp_table;
+            table = temp_table;
+        } else {
+            // při neúspěchu budeme používat nadále původní tabulku, dokud se
+            // nezaplní na 100%
+            printf("Nepovedlo se navýšit kapacitu tabulky.\n");
+        }
+    }
+
+    // pokud je tabulka kompletně zaplněná, nemůžeme vkládat další symbol
+    if (table->data_count >= table->capacity) {
         fprintf(stderr,
                 "Dosažena maximální kapacita tabulky. Kapacita tabulky je: %i. "
                 "Počet prvků v tabulce je %i.\n",
                 table->capacity, table->data_count);
-        return -5;
+        return ERR_INTERNAL;
     }
 
     // kontrola, zda se symbol nenachází již v tabulce
     if (search_symbol(table, key) != -1) {
         // pokud ano, jedná se o duplicitu
-        return -3;
+        fprintf(stderr, "Symbol se již v tabulce nachází.\n");
+        return ERR_INTERNAL;
     }
 
-    unsigned int index;
-    // TODO - dodělat hash funkci
-    // index = hash(key);
-    index = murmur3_32((const uint8_t *)key, strlen(key), 0);
+    unsigned int index =
+        murmur3_32((const uint8_t *)key, strlen(key), 0) % table->capacity;
 
-    // TODO - vyřešit zacyklení při plné tabulce - resp. přidat dynamické
-    // chování tabulky
+    // pokud je daný index již obsazený
     while (table->data[index % table->capacity].state == TAKEN) {
-        // zvol jiný index podle pravidla
+        // hledáme nový index dle principu implicitního zřetězení
         index++;
     }
+    index %= table->capacity;
 
-    // jakmile si našel volný index, ulož data o symbolu
-    table->data[index % table->capacity].state = TAKEN;
-    table->data[index % table->capacity].key = strdup(key);
-    if (table->data[index % table->capacity].key == NULL) {
+    // jakmile byl nalezen volný index, uložíme data o symbolu
+    table->data[index].key = strdup(key);
+    if (table->data[index].key == NULL) {
         fprintf(
             stderr,
             "Nepodařilo se alokovat paměť pro klíč - symbol nebyl uložen\n.");
-        return -4;
+        return ERR_INTERNAL;
     }
-    table->data[index % table->capacity].type = strdup(type);
-    if (table->data[index % table->capacity].type == NULL) {
-        fprintf(stderr,
-                "Nepodařilo se alokovat paměť pro typ - typ nebyl uložen\n.");
-        return -4;
+    table->data[index].type = strdup(type);
+    if (table->data[index].type == NULL) {
+        fprintf(
+            stderr,
+            "Nepodařilo se alokovat paměť pro typ - symbol nebyl uložen\n.");
+        // v tuto chvíli musíme uvolnit uložený klíč
+        free(table->data[index].key);
+        table->data[index].key = NULL;
+        return ERR_INTERNAL;
     }
-    inc_data_count(table); // zvyš počet uložených symbolů o 1
-    // pokud jsme došli sem, vložení bylo úspěšné
+    // pokud vložení bylo úspěšné, označíme položku jako zabranou
+    table->data[index].state = TAKEN;
+    inc_data_count(table); // zvýšíme počet uložených symbolů o 1
     return 0;
 }
 
@@ -164,45 +201,58 @@ int delete_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL) {
         fprintf(stderr, "Tabulka neexistuje\n");
-        return -2;
+        return ERR_INTERNAL;
     }
 
-    int index = search_symbol(table, key); // najdi symbol v tabulce
-    if (index != -1 && index != -2) {      // pokud symbol byl nalezen
-        // uvolni paměť pro klíč
+    int index = search_symbol(table, key); // najdeme symbol v tabulce
+    if (index == -2) {
+        fprintf(stderr, "Tabulka neexistuje\n");
+        return ERR_INTERNAL;
+    }
+    if (index != -1) { // pokud symbol byl nalezen
+        // uvolníme paměť pro klíč
         free(table->data[index].key);
         table->data[index].key = NULL;
-        // uvolní paměť pro typ
+        // uvolníme paměť pro typ
         free(table->data[index].type);
         table->data[index].type = NULL;
-
-        table->data[index].state = DELETED; // nastav tuto položku jako smazanou
-        dec_data_count(table);              // sniž počet uložených symbolů o 1
-        return 0;                           // smazání bylo úspěšné
+        // nastavíme tuto položku jako smazanou
+        table->data[index].state = DELETED;
+        // snížíme počet uložených symbolů o 1
+        dec_data_count(table);
+        return 0;
     }
 
-    // pokud jsme došli sem, symbol se nencházal v tabulce a vrátíme chybovou
+    // pokud jsme došli sem, symbol se nencházel v tabulce a vrátíme chybovou
     // hodnotu
-    return index;
+    return -1;
 }
 
-TData get_data(TTable *table, char *key) {
+const TData *get_data(TTable *table, char *key) {
+    // kontrola zda pracujeme s platnou tabulkou
+    if (table == NULL) {
+        fprintf(stderr, "Tabulka neexistuje\n");
+        return NULL;
+    }
+
     int index = search_symbol(table, key);
     // kontrola zda se symbol v tabulce nachází
     if (index == -1) {
         fprintf(stderr, "Tento symbol se v tabulce nenachází.\n");
-        // pokud se symbol v tabulce nenchází, vrátíme prázdnou položku bez
-        // informací
-        TData fail;
-        fail.state = FREE;
-        return fail;
+        // pokud se symbol v tabulce nenchází, vrátíme NULL
+
+        return NULL;
     }
-    return table->data[index];
+    // pokud se symbol v tabulce nachází, vrátíme ukazatel na tuto položku
+    return &table->data[index];
 }
 
-// TODO: dodělat zvětšění/zmenšení tabulky včetně překopírování symbolů do nové
-// tabulky s novými hash hodnotami
 TTable *modify_table_size(TTable *table, int new_capacity) {
+    // kontrola zda pracujeme s platnou tabulkou
+    if (table == NULL) {
+        return NULL;
+    }
+
     // kontrola zda je nová kapacita tabulky platná
     if (new_capacity <= table->capacity) {
         fprintf(stderr,
@@ -223,13 +273,14 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
     // symboly a vložit je do nmové tabulky
     for (int index = 0; index < table->capacity; index++) {
         if (table->data[index].state == TAKEN) {
-            insert_symbol(new_table, table->data[index].key,
+            insert_symbol(&new_table, table->data[index].key,
                           table->data[index].type);
         }
     }
     // jakmile jsme přehashovali a přesunuli symboly do nové tabulky, můžeme
     // původní tabulku smazat
     table_dtor(&table);
+    // vrátíme ukazatel na novou tabulku
     return new_table;
 }
 

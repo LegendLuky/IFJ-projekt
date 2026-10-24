@@ -1,4 +1,5 @@
-#pragma once
+#ifndef SYMTABLE_H
+#define SYMTABLE_H
 #include <stdbool.h>
 
 /**
@@ -16,8 +17,6 @@ typedef enum {
  * @param *type Datový typ symbolu
  * @param state FREE = index je volný, TAKEN = index je obsazen, DELETED = index
  * je volný, ale už byl předtím obsazen
- * @todo implementovat parametr int nextHop pro efektivnější prohledávní mezi
- * synonymy
  */
 typedef struct {
     char *key;
@@ -26,7 +25,7 @@ typedef struct {
 } TData;
 
 /**
- * @brief Struktura pro tabulku symoblů
+ * @brief Struktura pro tabulku symbolů
  * @param *data Pole symbolů včetně jejich informací
  * @param capacity Kapacita tabulky
  * @param data_count Počet aktuálně uložených symbolů
@@ -45,36 +44,35 @@ TTable *table_ctor(int capacity);
 
 /**
  * @brief Zruší tabulku a uvolní paměť
- * @param *table Tabulka, která se má zrušit
+ * @param **table_addr adresa tabulky, která se má zrušit
  */
-void table_dtor(TTable **table);
+void table_dtor(TTable **table_addr);
 
 /**
  * @brief Zjistí, zda se daný symbol nachází v tabulce
  * @param *table Tabulka, ve které se vyhledá výskyt symbolu
  * @param *key Klíč pro hledaný symbol
  * @return Vrátí index symbolu v tabulce podle jeho klíče, -1 pokud se v tabulce
- * nenachází
+ * nenachází, -2 pokud jsme předali neplatnou tabulku
  */
 int search_symbol(TTable *table, char *key);
 
 /**
  * @brief Vloží symbol do tabulky spoelčně s jejími informacemi
- * @param *table Tabulka, do které se vloží symbol
+ * @param **table_addr Adresa tabulky, do které se vloží symbol
  * @param *key Klíč pro daný symbol
  * @param *type Datový typ symbolu
- * @return 0 = vložení vylo úspěšné, -2 = pokus o vložení do neplatné tabulky,
- * -3 = vkládaný symbol se již v tabulce nachází, -4 = chyba při alokaci paměti,
- * -5 = tabulka má vyčerpanou maximální kapacitu
+ * @return 0 = vložení vylo úspěšné, ERR_INTERNAL(99) = chyba při vkládání
+ * (konkrétní problém popsaný ve výpisu na stderr)
  */
-int insert_symbol(TTable *table, char *key, char *type);
+int insert_symbol(TTable **table_addr, char *key, char *type);
 
 /**
  * @brief Odstraní symbol z tabulky
  * @param *table Tabulka, ze které se ostraní symbol
  * @param *key Klíč symbolu, který se má odstranit
- * @return 0 = smazání bylo úspěšné, -1 = symbol se nenacházel v tabulce, -2 =
- * pokus o mazání z neplatné tabulky
+ * @return 0 = odstranění bylo úspěšné, -1 = symbol se nenacházel v tabulce,
+ * ERR_INTERNAL(99) = pokus o mazání z neplatné tabulky
  */
 int delete_symbol(TTable *table, char *key);
 
@@ -82,15 +80,16 @@ int delete_symbol(TTable *table, char *key);
  * @brief Najde data příslušného symbolu podle klíče
  * @param *table Tabulka, ve které se budou hledat data symbolu
  * @param *key Klíč daného symbolu
- * @return Vrátí data uloženého symbolu, pokud se symbol nenachází v tabulce,
- * vrátí data jako volnou (prázdnou) položku (tzn. state = FREE)
+ * @return Vrátí ukazatel na data uloženého symbolu, NULL v případě že se symbol
+ * nenachází v tabulce
  */
-TData get_data(TTable *table, char *key);
+const TData *get_data(TTable *table, char *key);
 
 /**
- * @brief Změní velikost tabulky
- * @param *table Tabulka jejíž velikost se bude měnit
+ * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
+ * @param *table Tabulka jejíž velikost se bude zvětšovat
  * @param newCapacity nová kapacita tabulky
+ * @return Ukazatel na novou tabulku s přehashovanými symboly
  */
 TTable *modify_table_size(TTable *table, int newCapacity);
 
@@ -103,3 +102,5 @@ void inc_data_count(TTable *table);
  * @brief Sníží počet symbolů v tabulce o 1
  */
 void dec_data_count(TTable *table);
+
+#endif
