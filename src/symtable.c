@@ -1,7 +1,6 @@
 #include "symtable.h"
 #include "error.h"
 #include "temp_hash.h"
-#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -109,7 +108,6 @@ int search_symbol(TTable *table, char *key) {
     }
 
     // pokud jsme došli sem, symbol se v tabulce nenachází
-    fprintf(stderr, "Symbol se v tabulce nenachází.\n");
     return -1;
 }
 
@@ -123,16 +121,13 @@ int insert_symbol(TTable **table_addr, char *key, char *type) {
     // lokální alias, aby nebylo nutné dělat neustále dvojité dereference
     TTable *table = *table_addr;
 
-    // spočítáme si aktuální zabranou kapacitu
-    double load_factor =
-        (round(((double)table->data_count / table->capacity) * 1000)) / 10;
-
-    if (load_factor >= 70) {
+    // kontrola, zda je tabulka zaplněná alespoň ze 70% své kapacity
+    if (table->data_count * 10 >= table->capacity * 7) {
         // pokud je tabulka naplněná ze 70% kapacity (nebo více) je čas navýšit
         // kapacitu
-        printf("Tabulka je naplněna ze %.1f své kapacity. Kapacita se navýší "
-               "na %i.\n",
-               load_factor, table->capacity * 2);
+        printf("Tabulka je naplněna ze 70%% nebo více své kapacity. Kapacita "
+               "se navýší na %i.\n",
+               table->capacity * 2);
         // novou tabulku si uložíme bokem, pokud by náhodou selhala alokace
         TTable *temp_table = modify_table_size(table, table->capacity * 2);
         if (temp_table != NULL) {
@@ -228,11 +223,17 @@ int delete_symbol(TTable *table, char *key) {
     return -1;
 }
 
-const TData *get_data(TTable *table, char *key) {
+TData get_data(TTable *table, char *key, bool *was_successful) {
+    // budewme předpokládat neúspěšné nalezení dat
+    *was_successful = false;
+    TData fail;
+    fail.key = "";
+    fail.type = "";
+    fail.state = FREE;
     // kontrola zda pracujeme s platnou tabulkou
     if (table == NULL) {
         fprintf(stderr, "Tabulka neexistuje\n");
-        return NULL;
+        return fail;
     }
 
     int index = search_symbol(table, key);
@@ -241,10 +242,12 @@ const TData *get_data(TTable *table, char *key) {
         fprintf(stderr, "Tento symbol se v tabulce nenachází.\n");
         // pokud se symbol v tabulce nenchází, vrátíme NULL
 
-        return NULL;
+        return fail;
     }
-    // pokud se symbol v tabulce nachází, vrátíme ukazatel na tuto položku
-    return &table->data[index];
+    // pokud se symbol v tabulce nachází, bylo nalezení dat úspěšné a tedy
+    // vrátíme ukazatel na tuto položku
+    *was_successful = true;
+    return table->data[index];
 }
 
 TTable *modify_table_size(TTable *table, int new_capacity) {
@@ -266,15 +269,27 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
     new_table = table_ctor(new_capacity);
     if (new_table == NULL) {
         fprintf(stderr, "Nezdařila se re-alokace tabulky. Tabulka zůstává "
-                        "pri své původní velikost.");
+                        "při své původní velikosti.\n");
         return table;
     }
     // pokud se zdařila alokace nové tabulky, jdeme re-hashovat jednotlivé
     // symboly a vložit je do nmové tabulky
     for (int index = 0; index < table->capacity; index++) {
         if (table->data[index].state == TAKEN) {
-            insert_symbol(&new_table, table->data[index].key,
-                          table->data[index].type);
+            int check = insert_symbol(&new_table, table->data[index].key,
+                                      table->data[index].type);
+            // zkontrolujeme zda vložení bylo úspěšné
+            if (check != 0) {
+                // pokud nebylo, nová tabulka nebude kompletní a musíme jí proto
+                // zrušit
+                table_dtor(&new_table);
+                fprintf(
+                    stderr,
+                    "Chyba při vkládání prvků do nové tabulky. Nová tabulka "
+                    "se ruší a původní tabulka zůstává při své původní "
+                    "velikosti.\n");
+                return table;
+            }
         }
     }
     // jakmile jsme přehashovali a přesunuli symboly do nové tabulky, můžeme

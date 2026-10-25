@@ -58,7 +58,7 @@ void table_dtor(TTable **table_addr);
 int search_symbol(TTable *table, char *key);
 
 /**
- * @brief Vloží symbol do tabulky spoelčně s jejími informacemi
+ * @brief Vloží symbol do tabulky společně s jejími informacemi
  * @param **table_addr Adresa tabulky, do které se vloží symbol
  * @param *key Klíč pro daný symbol
  * @param *type Datový typ symbolu
@@ -80,10 +80,12 @@ int delete_symbol(TTable *table, char *key);
  * @brief Najde data příslušného symbolu podle klíče
  * @param *table Tabulka, ve které se budou hledat data symbolu
  * @param *key Klíč daného symbolu
- * @return Vrátí ukazatel na data uloženého symbolu, NULL v případě že se symbol
- * nenachází v tabulce
+ * @param *was_successful hodnota pro kontrolu úspěšného vrácení dat
+ * @return Vrátí data uloženého symbolu jako lokální kopii, pokud se
+ * symbol nenachází v tabulce nebo předaná tabulka je neplatná, vrátí strukturu
+ * s prázdnými hodnotami (key="", type="") ve stavu FREE
  */
-const TData *get_data(TTable *table, char *key);
+TData get_data(TTable *table, char *key, bool *was_successful);
 
 /**
  * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
