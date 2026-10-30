@@ -1,4 +1,5 @@
 #include "semantics.h"
+#include "ast.h"
 #include "error.h"
 
 ErrorCode check_type_assignment(DataType target, DataType source) {
