@@ -25,7 +25,7 @@ void ast_list_append(AstNode **head, AstNode *node) {
         return;
     }
 
-    // Pokud seznam prádzný není, celý ho projedeme až na konec
+    // Pokud seznam prázdný není, celý ho projedeme až na konec
     AstNode *current = *head;
     while (current->next != NULL) {
         current = current->next;
