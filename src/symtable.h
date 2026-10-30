@@ -1,5 +1,6 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
+#include "ast.h"
 #include <stdbool.h>
 
 /**
@@ -12,15 +13,32 @@ typedef enum {
 } TB_index_state;
 
 /**
+ * @brief Struktura popisující stav ukončení operace s tabulkou
+ */
+typedef enum {
+    TABLE_OK = 0,         /**< Bez chyby */
+    TABLE_ERR_ALLOC = -1, /**< Nepodařilo se alokovat paměť pro tabulku
+                             (případně pro jednotlivou položku v tabulce) */
+    TABLE_ERR_INVALID_ARG =
+        -2, /**< Neplatná tabulka (předán NULL ukazatel na tabulku)  */
+    TABLE_ERR_FULL = -3,      /**< Tabulka je plná (nepovedlo se zvětšení) */
+    TABLE_ERR_DUPLICATE = -4, /**< Pokus o vložení duplicitního symbolu*/
+    TABLE_ERR_NOT_FOUND = -5  /**< Symbol se v tabulce nenachází */
+} TB_result;
+
+/**
  * @brief Struktura uchovávající informace o daném symbolu
  * @param *key Klíč symbolu
- * @param *type Datový typ symbolu
+ * @param is_mutable značí, zda hodnotu proměnné lze v průběhu měnit (true) nebo
+ * zda se jedná o konstantu (false)
+ * @param type Datový typ symbolu
  * @param state FREE = index je volný, TAKEN = index je obsazen, DELETED = index
  * je volný, ale už byl předtím obsazen
  */
 typedef struct {
     char *key;
-    char *type;
+    bool is_mutable;
+    DataType type;
     TB_index_state state;
 } TData;
 
@@ -65,7 +83,7 @@ int search_symbol(TTable *table, char *key);
  * @return 0 = vložení vylo úspěšné, ERR_INTERNAL(99) = chyba při vkládání
  * (konkrétní problém popsaný ve výpisu na stderr)
  */
-int insert_symbol(TTable **table_addr, char *key, char *type);
+int insert_symbol(TTable **table_addr, char *key, DataType type);
 
 /**
  * @brief Odstraní symbol z tabulky
