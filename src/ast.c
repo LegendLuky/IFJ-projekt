@@ -1,10 +1,12 @@
 #include "ast.h"
+#include <stdio.h>
 #include <stdlib.h>
 
 AstNode *ast_new(AstType type, int line) {
     AstNode *node = calloc(1, sizeof(AstNode));
 
     if (node == NULL) {
+        fprintf(stderr, "ERROR: alokace AST uzlu se nezdařila\n");
         return NULL;
     }
 
@@ -16,6 +18,8 @@ AstNode *ast_new(AstType type, int line) {
 
 void ast_list_append(AstNode **head, AstNode *node) {
     if (head == NULL || node == NULL) {
+        fprintf(stderr, "ERROR: vložen prázdný ukazatel jako parametr funkce "
+                        "ast_list_append\n");
         return;
     }
 

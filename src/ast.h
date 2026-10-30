@@ -105,7 +105,7 @@ AstNode *ast_new(AstType type, int line);
  * @brief Připojí uzel na konec seznamu propojeného přes next
  *
  * @param head Adresa ukazatele na první prvek v seznamu
- * @param node Uzel vkládaný do seznamu, node->next musí být NULL
+ * @param node Uzel vkládaný do seznamu
  */
 void ast_list_append(AstNode **head, AstNode *node);
 
