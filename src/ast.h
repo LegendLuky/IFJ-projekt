@@ -70,7 +70,9 @@ typedef enum {
 
 // Datové typy
 typedef enum {
-    TYPE_NONE,
+    TYPE_NONE,      // používáno parserem, který nemá kontext
+    TYPE_UNDEFINED, // používáno semantikou pro výrazy, které nelze určit (což
+                    // je chyba)
     TYPE_INT,
     TYPE_DOUBLE,
     TYPE_STRING,
