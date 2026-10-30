@@ -1,157 +1,107 @@
 #include "semantics.h"
+#include "error.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-
-DataType token_to_data_type(TokenType token) {
-    switch(token) {
-        case TOKEN_INT:
-        case TOKEN_INT_LITERAL:
-            return TYPE_INT;
-        case TOKEN_DOUBLE:
-        case TOKEN_DOUBLE_LITERAL:
-            return TYPE_DOUBLE;
-        case TOKEN_STRING:
-        case TOKEN_STRING_LITERAL:
-            return TYPE_STRING;
-        case TOKEN_UNIT:
-            return TYPE_UNIT;
-        default:
-            fprintf(stderr, "ERROR: Jako vstup byl očekáván datový typ, ale přišel token: %d\n", token);
-            exit(99);
-    }
-}
-
-MathOp token_to_math_op(TokenType token) {
-    switch(token) {
-        case TOKEN_ADD:
-            return MATH_ADD;
-        case TOKEN_SUB:
-            return MATH_SUB;
-        case TOKEN_MUL:
-            return MATH_MUL;
-        case TOKEN_DIV:
-            return MATH_DIV;
-        default:
-            fprintf(stderr, "ERROR: Jako vstup byla očekávána matematická operace, ale přišel token: %d\n", token);
-            exit(99);
-    }
-}
-
-RelOp token_to_rel_op(TokenType token) {
-    switch(token) {
-        case TOKEN_EQ:
-            return REL_EQ;
-        case TOKEN_NEQ:
-            return REL_NEQ;
-        case TOKEN_LT:
-            return REL_LT;
-        case TOKEN_GT:
-            return REL_GT;
-        case TOKEN_LTE:
-            return REL_LTE;
-        case TOKEN_GTE:
-            return REL_GTE;
-        default:
-            fprintf(stderr, "ERROR: Jako vstup byla očekávána relační operace, ale přišel token: %d\n", token);
-            exit(99);
-    }
-}
-
-
-void check_type_assignment(DataType target, DataType source) {
+ErrorCode check_type_assignment(DataType target, DataType source) {
     if (target == source) {
-        return;
+        return ERR_OK;
     }
 
     if (target == TYPE_DOUBLE && source == TYPE_INT) {
-        return;
+        return ERR_OK;
     }
 
-    fprintf(stderr, "ERROR: Neplatné přiřazení\n");
-    exit(3);
+    return ERR_SEM_TYPE;
 }
 
-DataType math_operation_output(DataType first, DataType second, MathOp operation) {
+DataType math_operation_output(DataType first, DataType second,
+                               AstOp operation) {
 
-    // Operace +
-    if (operation == MATH_ADD) {
+    // Operace + pro string
+    if (operation == OP_ADD &&
+        (first == TYPE_STRING && second == TYPE_STRING)) {
+        return TYPE_STRING;
+    }
+
+    // Všechny binární arit. operace pro int a double
+    if (operation == OP_ADD || operation == OP_SUB || operation == OP_MUL ||
+        operation == OP_DIV) {
+
+        // int a int
         if (first == TYPE_INT && second == TYPE_INT) {
             return TYPE_INT;
         }
 
+        // double a double
         if (first == TYPE_DOUBLE && second == TYPE_DOUBLE) {
             return TYPE_DOUBLE;
         }
 
-        if ((first == TYPE_INT && second == TYPE_DOUBLE) || (first == TYPE_DOUBLE && second == TYPE_INT)) {
+        // int a double
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
+            (first == TYPE_DOUBLE && second == TYPE_INT)) {
             return TYPE_DOUBLE;
         }
 
-        if (first == TYPE_STRING && second == TYPE_STRING) {
-            return TYPE_STRING;
-        }
-
-        fprintf(stderr, "ERROR: Neplatné použití matematické operace\n");
-        exit(3);
+        return TYPE_UNDEFINED;
     }
 
-    // Operace -, *, /
-    if (operation == MATH_SUB || operation == MATH_MUL || operation == MATH_DIV) {
-        if (first == TYPE_INT && second == TYPE_INT) {
-            return TYPE_INT;
-        }
-
-        if (first == TYPE_DOUBLE && second == TYPE_DOUBLE) {
-            return TYPE_DOUBLE;
-        }
-
-        if ((first == TYPE_INT && second == TYPE_DOUBLE) || (first == TYPE_DOUBLE && second == TYPE_INT)) {
-            return TYPE_DOUBLE;
-        }
-
-        fprintf(stderr, "ERROR: Neplatné použití matematické operace\n");
-        exit(3);
-    }
-
-    fprintf(stderr, "ERROR: Neplatné použití matematické operace\n");
-    exit(3);
+    return TYPE_UNDEFINED;
 }
 
-void check_relation_operation(DataType first, DataType second, RelOp operation) {
+ErrorCode check_relation_operation(DataType first, DataType second,
+                                   AstOp operation) {
 
     // Operace <, <=, >, >=
-    if (operation == REL_LT || operation == REL_LTE || operation == REL_GT || operation == REL_GTE) {
-        if (first == TYPE_STRING && second == TYPE_STRING) {
-            return;
+    if (operation == OP_LT || operation == OP_LTE || operation == OP_GT ||
+        operation == OP_GTE) {
+
+        // int a int
+        if (first == TYPE_INT && second == TYPE_INT) {
+            return ERR_OK;
         }
 
+        // double a double
+        if (first == TYPE_DOUBLE && second == TYPE_DOUBLE) {
+            return ERR_OK;
+        }
+
+        // int a double
         if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
-            (first == TYPE_DOUBLE && second == TYPE_INT) ||
-            (first == TYPE_INT && second == TYPE_INT) ||
-            (first == TYPE_DOUBLE && second == TYPE_DOUBLE)) {
-            return;
+            (first == TYPE_DOUBLE && second == TYPE_INT)) {
+            return ERR_OK;
         }
 
-        fprintf(stderr, "ERROR: Neplatné použití relační operace\n");
-        exit(3);
+        // string a string
+        if (first == TYPE_STRING && second == TYPE_STRING) {
+            return ERR_OK;
+        }
+
+        return ERR_SEM_TYPE;
     }
 
     // Operace ==, !=
-    if (operation == REL_EQ || operation == REL_NEQ) {
+    if (operation == OP_EQ || operation == OP_NEQ) {
         if (first == second) {
-            return;
+            return ERR_OK;
         }
 
         if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
             (first == TYPE_DOUBLE && second == TYPE_INT)) {
-            return;
+            return ERR_OK;
         }
 
-        fprintf(stderr, "ERROR: Neplatné použití relační operace\n");
-        exit(3);
+        return ERR_SEM_TYPE;
     }
 
-    fprintf(stderr, "ERROR: Neplatné použití relační operace\n");
-    exit(3);
+    return ERR_SEM_TYPE;
+}
+
+DataType unary_operation_output(DataType operand, AstOp operation) {
+    if (operation == OP_UMINUS) {
+        if (operand == TYPE_INT || operand == TYPE_DOUBLE) {
+            return operand;
+        }
+        return TYPE_UNDEFINED;
+    }
+    return TYPE_UNDEFINED;
 }
