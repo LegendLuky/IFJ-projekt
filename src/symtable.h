@@ -1,5 +1,6 @@
 #ifndef SYMTABLE_H
 #define SYMTABLE_H
+#include "ast.h"
 #include <stdbool.h>
 
 /**
@@ -12,15 +13,32 @@ typedef enum {
 } TB_index_state;
 
 /**
+ * @brief Struktura popisující stav ukončení operace s tabulkou
+ */
+typedef enum {
+    TABLE_OK = 0,         /**< Bez chyby */
+    TABLE_ERR_ALLOC = -1, /**< Nepodařilo se alokovat paměť pro tabulku
+                             (případně pro jednotlivou položku v tabulce) */
+    TABLE_ERR_INVALID_ARG =
+        -2, /**< Neplatná tabulka (předán NULL ukazatel na tabulku)  */
+    TABLE_ERR_FULL = -3,      /**< Tabulka je plná (nepovedlo se zvětšení) */
+    TABLE_ERR_DUPLICATE = -4, /**< Pokus o vložení duplicitního symbolu*/
+    TABLE_ERR_NOT_FOUND = -5  /**< Symbol se v tabulce nenachází */
+} TB_result;
+
+/**
  * @brief Struktura uchovávající informace o daném symbolu
  * @param *key Klíč symbolu
- * @param *type Datový typ symbolu
+ * @param is_mutable značí, zda hodnotu proměnné lze v průběhu měnit (true) nebo
+ * zda se jedná o konstantu (false)
+ * @param type Datový typ symbolu
  * @param state FREE = index je volný, TAKEN = index je obsazen, DELETED = index
  * je volný, ale už byl předtím obsazen
  */
 typedef struct {
     char *key;
-    char *type;
+    bool is_mutable;
+    DataType type;
     TB_index_state state;
 } TData;
 
@@ -52,8 +70,8 @@ void table_dtor(TTable **table_addr);
  * @brief Zjistí, zda se daný symbol nachází v tabulce
  * @param *table Tabulka, ve které se vyhledá výskyt symbolu
  * @param *key Klíč pro hledaný symbol
- * @return Vrátí index symbolu v tabulce podle jeho klíče, -1 pokud se v tabulce
- * nenachází, -2 pokud jsme předali neplatnou tabulku
+ * @return Vrátí index symbolu v tabulce podle jeho klíče, případně error kód
+ * podle definice v TB_result pro konkrétní chybu
  */
 int search_symbol(TTable *table, char *key);
 
@@ -62,17 +80,17 @@ int search_symbol(TTable *table, char *key);
  * @param **table_addr Adresa tabulky, do které se vloží symbol
  * @param *key Klíč pro daný symbol
  * @param *type Datový typ symbolu
- * @return 0 = vložení vylo úspěšné, ERR_INTERNAL(99) = chyba při vkládání
- * (konkrétní problém popsaný ve výpisu na stderr)
+ * @param is_mutable Identifikátor zda se jedná o proměnnou nebo konstantu
+ * @return kód podle definice v TB_result pro danou situaci
  */
-int insert_symbol(TTable **table_addr, char *key, char *type);
+int insert_symbol(TTable **table_addr, char *key, DataType type,
+                  bool is_mutable);
 
 /**
  * @brief Odstraní symbol z tabulky
  * @param *table Tabulka, ze které se ostraní symbol
  * @param *key Klíč symbolu, který se má odstranit
- * @return 0 = odstranění bylo úspěšné, -1 = symbol se nenacházel v tabulce,
- * ERR_INTERNAL(99) = pokus o mazání z neplatné tabulky
+ * @return kód podle definice v TB_result pro danou situaci
  */
 int delete_symbol(TTable *table, char *key);
 
@@ -80,7 +98,8 @@ int delete_symbol(TTable *table, char *key);
  * @brief Najde data příslušného symbolu podle klíče
  * @param *table Tabulka, ve které se budou hledat data symbolu
  * @param *key Klíč daného symbolu
- * @param *was_successful hodnota pro kontrolu úspěšného vrácení dat
+ * @param *was_successful hodnota pro kontrolu úspěšného vrácení dat (true =
+ * úspěšné, false = neúspěšné)
  * @return Vrátí data uloženého symbolu jako lokální kopii, pokud se
  * symbol nenachází v tabulce nebo předaná tabulka je neplatná, vrátí strukturu
  * s prázdnými hodnotami (key="", type="") ve stavu FREE
