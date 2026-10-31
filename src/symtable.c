@@ -17,7 +17,7 @@ TTable *table_ctor(int capacity) {
 
     // alokace pro strukturu tabulky
     TTable *table;
-    table = malloc(sizeof(TTable));
+    table = calloc(1, sizeof(TTable));
 
     // kontrola zda se podařila alokace
     if (table == NULL) {
@@ -25,7 +25,7 @@ TTable *table_ctor(int capacity) {
     }
 
     // alokace pro jednotlivé symboly
-    table->data = malloc(sizeof(TData) * capacity);
+    table->data = calloc(capacity, sizeof(TData));
 
     // kontrola zda se podařila alokace
     if (table->data == NULL) {
@@ -38,11 +38,9 @@ TTable *table_ctor(int capacity) {
     table->capacity = capacity;
     table->data_count = 0; // při inicializaci je tabulka prázdná
 
-    // nastav všechny indexy v tabulce jako volné a defaultně žádného datového
-    // typu
+    // nastav všechny indexy v tabulce jako volné
     for (int i = 0; i < table->capacity; i++) {
         table->data[i].state = FREE;
-        table->data[i].type = TYPE_NONE;
     }
 
     return table;
@@ -60,7 +58,6 @@ void table_dtor(TTable **table_addr) {
     for (int index = 0; index < table->capacity; index++) {
 
         if (table->data[index].state == TAKEN) {
-
             free(table->data[index].key);
             table->data[index].key = NULL;
         }
@@ -109,7 +106,8 @@ int search_symbol(TTable *table, char *key) {
     return TABLE_ERR_NOT_FOUND;
 }
 
-int insert_symbol(TTable **table_addr, char *key, DataType type) {
+int insert_symbol(TTable **table_addr, char *key, DataType type,
+                  bool is_mutable) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table_addr == NULL || *table_addr == NULL) {
         return TABLE_ERR_INVALID_ARG;
@@ -140,7 +138,7 @@ int insert_symbol(TTable **table_addr, char *key, DataType type) {
     }
 
     // kontrola, zda se symbol nenachází již v tabulce
-    if (search_symbol(table, key) != -1) {
+    if (search_symbol(table, key) != TABLE_ERR_NOT_FOUND) {
         // pokud ano, jedná se o duplicitu
         return TABLE_ERR_DUPLICATE;
     }
@@ -149,11 +147,10 @@ int insert_symbol(TTable **table_addr, char *key, DataType type) {
         murmur3_32((const uint8_t *)key, strlen(key), 0) % table->capacity;
 
     // pokud je daný index již obsazený
-    while (table->data[index % table->capacity].state == TAKEN) {
+    while (table->data[index].state == TAKEN) {
         // hledáme nový index dle principu implicitního zřetězení
-        index++;
+        index = (index + 1) % table->capacity;
     }
-    index %= table->capacity;
 
     // jakmile byl nalezen volný index, uložíme data o symbolu
     table->data[index].key = strdup(key);
@@ -161,6 +158,7 @@ int insert_symbol(TTable **table_addr, char *key, DataType type) {
         return TABLE_ERR_ALLOC;
     }
     table->data[index].type = type;
+    table->data[index].is_mutable = is_mutable;
     // pokud vložení bylo úspěšné, označíme položku jako zabranou
     table->data[index].state = TAKEN;
     inc_data_count(table); // zvýšíme počet uložených symbolů o 1
@@ -174,15 +172,13 @@ int delete_symbol(TTable *table, char *key) {
     }
 
     int index = search_symbol(table, key); // najdeme symbol v tabulce
-    if (index == -2) {
+    if (index == TABLE_ERR_INVALID_ARG) {
         return TABLE_ERR_INVALID_ARG;
     }
-    if (index != -1) { // pokud symbol byl nalezen
+    if (index != TABLE_ERR_NOT_FOUND) { // pokud symbol byl nalezen
         // uvolníme paměť pro klíč
         free(table->data[index].key);
         table->data[index].key = NULL;
-        // nastavíme datový typ na výchozí
-        table->data[index].type = TYPE_NONE;
         // nastavíme tuto položku jako smazanou
         table->data[index].state = DELETED;
         // snížíme počet uložených symbolů o 1
@@ -200,6 +196,8 @@ TData get_data(TTable *table, char *key, bool *was_successful) {
     *was_successful = false;
     TData fail;
     fail.key = "";
+    fail.type = TYPE_NONE;
+    fail.is_mutable = false;
     fail.state = FREE;
     // kontrola zda pracujeme s platnou tabulkou
     if (table == NULL) {
@@ -208,7 +206,7 @@ TData get_data(TTable *table, char *key, bool *was_successful) {
 
     int index = search_symbol(table, key);
     // kontrola zda se symbol v tabulce nachází
-    if (index == -1) {
+    if (index == TABLE_ERR_NOT_FOUND) {
         // pokud se symbol v tabulce nenchází, vrátíme prázdnou položku
         return fail;
     }
@@ -256,12 +254,15 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
             // napojíme ukazatele na uložené hodnoty
             new_table->data[new_index].key = key;
             new_table->data[new_index].type = table->data[index].type;
+            new_table->data[new_index].is_mutable =
+                table->data[index].is_mutable;
             new_table->data[new_index].state = TAKEN;
             inc_data_count(new_table);
 
             // odpojíme původní položky aby je destruktor neuvolňoval
             table->data[index].key = NULL;
             table->data[index].type = TYPE_NONE;
+            table->data[index].is_mutable = false;
             table->data[index].state = FREE;
         }
     }
