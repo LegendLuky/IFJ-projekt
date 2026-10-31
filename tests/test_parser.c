@@ -12,74 +12,67 @@ static Token test_tokens[] = {
     {.type = TOKEN_MUL, .value = NULL},
     {.type = TOKEN_EOL, .value = NULL},
 
-    // 1. Funkce: def foo(a : Int, b : String) : Int =
+    // Funkce: def test_expressions() =
     {.type = TOKEN_DEF, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "foo"},
+    {.type = TOKEN_IDENTIFIER, .value = "test_expressions"},
     {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "a"},
-    {.type = TOKEN_COLON, .value = NULL},
-    {.type = TOKEN_INT, .value = NULL},
-    {.type = TOKEN_COMMA, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "b"},
-    {.type = TOKEN_COLON, .value = NULL},
-    {.type = TOKEN_STRING, .value = NULL},
     {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_COLON, .value = NULL},
-    {.type = TOKEN_INT, .value = NULL},
     {.type = TOKEN_ASSIGN, .value = NULL},
     {.type = TOKEN_EOL, .value = NULL},
 
-    // Tělo foo(): if a then ... else ...
-    {.type = TOKEN_IF, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "a"},
-    {.type = TOKEN_THEN, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
-
-    // IF větev
+    // 1. Test priority: a + b * c
     {.type = TOKEN_VAL, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "x"},
-    {.type = TOKEN_COLON, .value = NULL},
-    {.type = TOKEN_INT, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "res1"},
     {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "10"},
+    {.type = TOKEN_IDENTIFIER, .value = "a"},
+    {.type = TOKEN_ADD, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "b"},
+    {.type = TOKEN_MUL, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "c"},
     {.type = TOKEN_EOL, .value = NULL},
 
-    {.type = TOKEN_IDENTIFIER, .value = "x"},
+    // 2. Test závorek: (a + b) * (c - d)
+    {.type = TOKEN_VAL, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "res2"},
     {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "20"},
-    {.type = TOKEN_EOL, .value = NULL},
-
-    // ELSE větev
-    {.type = TOKEN_ELSE, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
-    {.type = TOKEN_RETURN, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
-
-    // 2. Funkce: @main def main() =
-    {.type = TOKEN_MAIN, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
-    {.type = TOKEN_DEF, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "main"},
     {.type = TOKEN_LBRACKET, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "a"},
+    {.type = TOKEN_ADD, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "b"},
     {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_ASSIGN, .value = NULL},
+    {.type = TOKEN_MUL, .value = NULL},
+    {.type = TOKEN_LBRACKET, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "c"},
+    {.type = TOKEN_SUB, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "d"},
+    {.type = TOKEN_RBRACKET, .value = NULL},
     {.type = TOKEN_EOL, .value = NULL},
 
-    // Tělo main(): var i = 0
-    {.type = TOKEN_VAR, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "i"},
+    // 3. Test zanořených závorek: ((a + 1) / 2)
+    {.type = TOKEN_VAL, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "res3"},
     {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "0"},
+    {.type = TOKEN_LBRACKET, .value = NULL},
+    {.type = TOKEN_LBRACKET, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "a"},
+    {.type = TOKEN_ADD, .value = NULL},
+    {.type = TOKEN_INT_LITERAL, .value = "1"},
+    {.type = TOKEN_RBRACKET, .value = NULL},
+    {.type = TOKEN_DIV, .value = NULL},
+    {.type = TOKEN_INT_LITERAL, .value = "2"},
+    {.type = TOKEN_RBRACKET, .value = NULL},
     {.type = TOKEN_EOL, .value = NULL},
 
-    // while i do ...
+    // 4. Test relace ve while: while x + 1 < y * 2 do ...
     {.type = TOKEN_WHILE, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "i"},
+    {.type = TOKEN_IDENTIFIER, .value = "x"},
+    {.type = TOKEN_ADD, .value = NULL},
+    {.type = TOKEN_INT_LITERAL, .value = "1"},
+    {.type = TOKEN_LT, .value = NULL},
+    {.type = TOKEN_IDENTIFIER, .value = "y"},
+    {.type = TOKEN_MUL, .value = NULL},
+    {.type = TOKEN_INT_LITERAL, .value = "2"},
     {.type = TOKEN_DO, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
-
-    // Volání funkce uvnitř while
-    {.type = TOKEN_IDENTIFIER, .value = "foo"},
     {.type = TOKEN_EOL, .value = NULL},
 
     {.type = TOKEN_RETURN, .value = NULL},

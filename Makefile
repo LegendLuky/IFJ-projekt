@@ -2,11 +2,11 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror -pedantic -std=c11
 
 TARGET = ifj26
-SRCS = src/main.c src/parser.c
+SRCS = src/main.c src/parser.c src/expression_parser.c
 OBJS = $(SRCS:.c=.o)
 
 TEST_TARGET = test_parser
-TEST_SRCS = src/parser.c tests/test_parser.c
+TEST_SRCS = src/parser.c tests/test_parser.c src/expression_parser.c
 
 .PHONY: all build clean format
 

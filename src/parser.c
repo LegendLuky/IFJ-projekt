@@ -1,9 +1,14 @@
 #include "parser.h"
 #include "token.h"
+#include "expression_parser.h"
+
 #include <stddef.h>
 #include <stdio.h>
+#include <stdbool.h>
 
 #define SYNTAX_ERROR 2
+
+
 
 static Token current_token;
 
@@ -30,9 +35,6 @@ static int parse_assignment(void);
 static int parse_return_from_function(void);
 static int parse_if_statement(void);
 static int parse_while_statement(void);
-
-// Precedenční parser výrazů
-static int parse_expression(void);
 
 // Hlavní vstupní bod parseru
 int parse(void) {
@@ -295,7 +297,7 @@ static int parse_body() {
     }
 
     // jednořádkové tělo s výrazem
-    return parse_expression();
+    return parse_expression(&current_token);
 }
 
 /**
@@ -371,13 +373,13 @@ static int parse_statement() {
         if (peek_next_token().type == TOKEN_ASSIGN) {
             return parse_assignment();
         }
-        return parse_expression();
+        return parse_expression(&current_token);
 
     case TOKEN_INT_LITERAL:
     case TOKEN_DOUBLE_LITERAL:
     case TOKEN_STRING_LITERAL:
     case TOKEN_LBRACKET:
-        return parse_expression();
+        return parse_expression(&current_token);
 
     // Tyto tokeny znamenají konec bloku nebo funkce
     case TOKEN_ELSE:
@@ -416,7 +418,7 @@ static int parse_variable_definition() {
     }
     current_token = get_next_token();
 
-    return parse_expression();
+    return parse_expression(&current_token);
 }
 
 /**
@@ -463,7 +465,7 @@ static int parse_assignment() {
     }
     current_token = get_next_token();
 
-    return parse_expression();
+    return parse_expression(&current_token);
 }
 
 /**
@@ -484,7 +486,7 @@ static int parse_return_from_function() {
     }
 
     // Jinak za return následuje výraz
-    int res = parse_expression();
+    int res = parse_expression(&current_token);
     if (res != 0) {
         return res;
     }
@@ -503,7 +505,7 @@ static int parse_if_statement() {
     }
     current_token = get_next_token();
 
-    int res = parse_expression();
+    int res = parse_expression(&current_token);
     if (res != 0) {
         return res;
     }
@@ -551,7 +553,7 @@ static int parse_while_statement() {
     }
     current_token = get_next_token();
 
-    int res = parse_expression();
+    int res = parse_expression(&current_token);
     if (res != 0) {
         return res;
     }
@@ -570,14 +572,5 @@ static int parse_while_statement() {
     if (res != 0) {
         return res;
     }
-    return 0;
-}
-
-/**
- * Vyhodnocení výrazu (předáno precedenčnímu parseru)
- */
-static int parse_expression() {
-    // IDENTIFIER | LITERAL | TERM | CALL
-    current_token = get_next_token();
     return 0;
 }
