@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 #include "symtable.h"
 #include "temp_hash.h"
 #include <stdbool.h>
@@ -60,6 +61,12 @@ void table_dtor(TTable **table_addr) {
         if (table->data[index].state == TAKEN) {
             free(table->data[index].key);
             table->data[index].key = NULL;
+
+            if (table->data[index].param_types != NULL) {
+                // uvolníme paměť pro datové typy parametrů
+                free(table->data[index].param_types);
+                table->data[index].param_types = NULL;
+            }
         }
     }
 
@@ -74,7 +81,7 @@ void table_dtor(TTable **table_addr) {
 
 int search_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
-    if (table == NULL) {
+    if (table == NULL || key == NULL) {
         return TABLE_ERR_INVALID_ARG;
     }
 
@@ -83,7 +90,7 @@ int search_symbol(TTable *table, char *key) {
 
     unsigned int start_index = index; // uložíme si počáteční pozici
 
-    // hlešdáme dokud jsme neprošli celou tabulku
+    // hledáme dokud jsme neprošli celou tabulku
     for (int i = 0; i < table->capacity; i++) {
         // posouváme se kruhově
         unsigned int current_index = (start_index + i) % table->capacity;
@@ -106,10 +113,11 @@ int search_symbol(TTable *table, char *key) {
     return TABLE_ERR_NOT_FOUND;
 }
 
-int insert_symbol(TTable **table_addr, char *key, DataType type,
-                  bool is_mutable) {
+// pomocná funkce pro insert_variable a insert_function, která otestuje platnost
+// vložení
+static int insert_check(TTable **table_addr, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
-    if (table_addr == NULL || *table_addr == NULL) {
+    if (table_addr == NULL || *table_addr == NULL || key == NULL) {
         return TABLE_ERR_INVALID_ARG;
     }
 
@@ -138,7 +146,7 @@ int insert_symbol(TTable **table_addr, char *key, DataType type,
     }
 
     // kontrola, zda se symbol nenachází již v tabulce
-    if (search_symbol(table, key) != TABLE_ERR_NOT_FOUND) {
+    if (search_symbol(table, key) >= 0) {
         // pokud ano, jedná se o duplicitu
         return TABLE_ERR_DUPLICATE;
     }
@@ -152,11 +160,35 @@ int insert_symbol(TTable **table_addr, char *key, DataType type,
         index = (index + 1) % table->capacity;
     }
 
+    return index;
+}
+
+TB_result insert_variable(TTable **table_addr, char *key, DataType type,
+                          bool is_mutable) {
+    // kontrola, zda pracujeme s platnou tabulkou
+    if (table_addr == NULL || *table_addr == NULL) {
+        return TABLE_ERR_INVALID_ARG;
+    }
+
+    int check_result = insert_check(table_addr, key);
+    unsigned int index;
+
+    if (check_result < 0) {
+        return check_result;
+    }
+
+    index = check_result;
+
+    // lokální alias, aby nebylo nutné dělat neustále dvojité dereference
+    TTable *table = *table_addr;
+
     // jakmile byl nalezen volný index, uložíme data o symbolu
     table->data[index].key = strdup(key);
     if (table->data[index].key == NULL) {
         return TABLE_ERR_ALLOC;
     }
+
+    table->data[index].is_function = false;
     table->data[index].type = type;
     table->data[index].is_mutable = is_mutable;
     // pokud vložení bylo úspěšné, označíme položku jako zabranou
@@ -165,9 +197,61 @@ int insert_symbol(TTable **table_addr, char *key, DataType type,
     return TABLE_OK;
 }
 
-int delete_symbol(TTable *table, char *key) {
+TB_result insert_function(TTable **table_addr, char *key, DataType return_type,
+                          int param_count, DataType *param_types) {
     // kontrola, zda pracujeme s platnou tabulkou
-    if (table == NULL) {
+    if (table_addr == NULL || *table_addr == NULL || param_count < 0 ||
+        (param_count > 0 && param_types == NULL)) {
+        return TABLE_ERR_INVALID_ARG;
+    }
+
+    int check_result = insert_check(table_addr, key);
+    unsigned int index;
+
+    if (check_result < 0) {
+        return check_result;
+    }
+
+    index = check_result;
+
+    // lokální alias, aby nebylo nutné dělat neustále dvojité dereference
+    TTable *table = *table_addr;
+
+    // jakmile byl nalezen volný index, uložíme data o symbolu
+    // všechny alokace uděláme do pomocných proměnných, ať v případě chyby
+    // později nemáme částečně vyplněná data
+    char *key_copy = strdup(key);
+    if (key_copy == NULL) {
+        return TABLE_ERR_ALLOC;
+    }
+
+    // vytvoření vlastní kopie data_types
+    DataType *data_types_copy = NULL;
+
+    if (param_count > 0) {
+        data_types_copy = malloc(param_count * sizeof(DataType));
+        if (data_types_copy == NULL) {
+            free(key_copy);
+            return TABLE_ERR_ALLOC;
+        }
+        memcpy(data_types_copy, param_types, param_count * sizeof(DataType));
+    }
+
+    table->data[index].key = key_copy;
+    table->data[index].is_function = true;
+    table->data[index].type = return_type;
+    table->data[index].param_count = param_count;
+    table->data[index].param_types = data_types_copy;
+
+    // pokud vložení bylo úspěšné, označíme položku jako zabranou
+    table->data[index].state = TAKEN;
+    inc_data_count(table); // zvýšíme počet uložených symbolů o 1
+    return TABLE_OK;
+}
+
+TB_result delete_symbol(TTable *table, char *key) {
+    // kontrola, zda pracujeme s platnou tabulkou
+    if (table == NULL || key == NULL) {
         return TABLE_ERR_INVALID_ARG;
     }
 
@@ -175,38 +259,58 @@ int delete_symbol(TTable *table, char *key) {
     if (index == TABLE_ERR_INVALID_ARG) {
         return TABLE_ERR_INVALID_ARG;
     }
-    if (index != TABLE_ERR_NOT_FOUND) { // pokud symbol byl nalezen
+    if (index >= 0) { // pokud symbol byl nalezen
         // uvolníme paměť pro klíč
         free(table->data[index].key);
         table->data[index].key = NULL;
+
+        if (table->data[index].param_types != NULL) {
+            // uvolníme paměť pro datové typy parametrů
+            free(table->data[index].param_types);
+            table->data[index].param_types = NULL;
+        }
+
         // nastavíme tuto položku jako smazanou
         table->data[index].state = DELETED;
+        table->data[index].is_function = false;
+        table->data[index].is_mutable = false;
+        table->data[index].param_count = 0;
+        table->data[index].type = TYPE_NONE;
         // snížíme počet uložených symbolů o 1
         dec_data_count(table);
         return TABLE_OK;
     }
 
-    // pokud jsme došli sem, symbol se nencházel v tabulce a vrátíme chybovou
+    // pokud jsme došli sem, symbol se nenacházel v tabulce a vrátíme chybovou
     // hodnotu
     return TABLE_ERR_NOT_FOUND;
 }
 
 TData get_data(TTable *table, char *key, bool *was_successful) {
-    // budewme předpokládat neúspěšné nalezení dat
-    *was_successful = false;
+    // budeme předpokládat neúspěšné nalezení dat
     TData fail;
-    fail.key = "";
+    fail.key = NULL;
     fail.type = TYPE_NONE;
     fail.is_mutable = false;
     fail.state = FREE;
+    fail.is_function = false;
+    fail.param_count = 0;
+    fail.param_types = NULL;
+
+    if (was_successful == NULL) {
+        return fail;
+    }
+
+    *was_successful = false;
+
     // kontrola zda pracujeme s platnou tabulkou
-    if (table == NULL) {
+    if (table == NULL || key == NULL) {
         return fail;
     }
 
     int index = search_symbol(table, key);
     // kontrola zda se symbol v tabulce nachází
-    if (index == TABLE_ERR_NOT_FOUND) {
+    if (index < 0) {
         // pokud se symbol v tabulce nenchází, vrátíme prázdnou položku
         return fail;
     }
@@ -224,8 +328,7 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
 
     // kontrola zda je nová kapacita tabulky platná
     if (new_capacity <= table->capacity) {
-        // jinak vracíme původní tabulku
-        return table;
+        return NULL;
     }
 
     // alokace nové, větší tabulky
@@ -234,10 +337,10 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
     // kontrola zda se podařila alokovat nová, větší tabulka
     if (new_table == NULL) {
         // jinak vracíme původní tabulku
-        return table;
+        return NULL;
     }
     // pokud se zdařila alokace nové tabulky, jdeme re-hashovat jednotlivé
-    // symboly a vložit je do nmové tabulky
+    // symboly a vložit je do nové tabulky
     for (int index = 0; index < table->capacity; index++) {
         if (table->data[index].state == TAKEN) {
             // uložíme se aktuální klíč
@@ -257,6 +360,12 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
             new_table->data[new_index].is_mutable =
                 table->data[index].is_mutable;
             new_table->data[new_index].state = TAKEN;
+            new_table->data[new_index].is_function =
+                table->data[index].is_function;
+            new_table->data[new_index].param_count =
+                table->data[index].param_count;
+            new_table->data[new_index].param_types =
+                table->data[index].param_types;
             inc_data_count(new_table);
 
             // odpojíme původní položky aby je destruktor neuvolňoval
@@ -264,6 +373,9 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
             table->data[index].type = TYPE_NONE;
             table->data[index].is_mutable = false;
             table->data[index].state = FREE;
+            table->data[index].is_function = false;
+            table->data[index].param_count = 0;
+            table->data[index].param_types = NULL;
         }
     }
     // jakmile jsme přehashovali a přesunuli symboly do nové tabulky, můžeme
