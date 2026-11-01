@@ -385,6 +385,8 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
     return new_table;
 }
 
-void inc_data_count(TTable *table) { table->data_count++; }
+// Zvýší počet symbolů v tabulce o 1
+static void inc_data_count(TTable *table) { table->data_count++; }
 
-void dec_data_count(TTable *table) { table->data_count--; }
+// Sníží počet symbolů v tabulce o 1
+static void dec_data_count(TTable *table) { table->data_count--; }

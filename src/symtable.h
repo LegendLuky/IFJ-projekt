@@ -28,45 +28,33 @@ typedef enum {
 
 /**
  * @brief Struktura uchovávající informace o daném symbolu
- *
- * @param is_function // pro jistotu přidán příznak - ale proměnné a funkce by
- * nikdy neměly být v jedné instanci tabulky!
- * @param *key Klíč (název) symbolu
- * @param type Datový typ proměnné, příp. návratový typ u funkce
- * @param is_mutable značí, zda hodnotu proměnné lze v průběhu měnit (true)
- * nebo zda se jedná o konstantu (false) je volný, ale už byl předtím obsazen
- * @param state FREE = index je volný, TAKEN = index je obsazen, DELETED = index
- * @param param_count Počet parametrů funkce
- * @param param_types Pole datových typů parametrů funkce, uvolní se v
- * table_dtor/delete_symbol, NULL pokud se jedná o proměnnou nebo funkci bez
- * parametrů
  */
 typedef struct {
     // Společné atributy pro proměnné i funkce
-    bool is_function;
-    char *key;
-    DataType type;
-    TB_index_state state;
+    bool is_function; /**< Pro jistotu přidán příznak - ale proměnné a funkce by
+                         nikdy neměly být v jedné instanci tabulky! */
+    char *key;        /**< Klíč (název) symbolu */
+    DataType type;    /**< Datový typ proměnné, příp. návratový typ u funkce */
+    TB_index_state state; /**< Stav: FREE = volný, TAKEN = obsazen, DELETED =
+                             volný, ale už byl předtím obsazen */
 
     // Atributy pro proměnné
-    bool is_mutable;
+    bool is_mutable; /**< Značí, zda hodnotu proměnné lze v průběhu měnit (true)
+                        nebo zda je to konstanta (false) */
 
     // Atributy pro funkce
-    int param_count;
-    DataType *param_types;
+    int param_count;       /**< Počet parametrů funkce */
+    DataType *param_types; /**< Pole datových typů parametrů funkce (uvolní se v
+                         table_dtor/delete_symbol, NULL pokud bez parametrů) */
 } TData;
 
 /**
  * @brief Struktura pro tabulku symbolů
- *
- * @param *data Pole symbolů včetně jejich informací
- * @param capacity Kapacita tabulky
- * @param data_count Počet aktuálně uložených symbolů
  */
 typedef struct {
-    TData *data;
-    int capacity;
-    int data_count;
+    TData *data;    /**< Pole symbolů včetně jejich informací */
+    int capacity;   /**< Kapacita tabulky */
+    int data_count; /**< Počet aktuálně uložených symbolů */
 } TTable;
 
 /**
@@ -150,19 +138,5 @@ TData get_data(TTable *table, char *key, bool *was_successful);
  * neúspěchu
  */
 TTable *modify_table_size(TTable *table, int newCapacity);
-
-/**
- * @brief Zvýší počet symbolů v tabulce o 1
- *
- * @param table Tabulka
- */
-void inc_data_count(TTable *table);
-
-/**
- * @brief Sníží počet symbolů v tabulce o 1
- *
- * @param table Tabulka
- */
-void dec_data_count(TTable *table);
 
 #endif
