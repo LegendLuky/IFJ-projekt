@@ -10,6 +10,12 @@
  * TODO: časem udělat jinou hash funkci
  *****************************************************************************/
 
+// Zvýší počet symbolů v tabulce o 1
+static void inc_data_count(TTable *table) { table->data_count++; }
+
+// Sníží počet symbolů v tabulce o 1
+static void dec_data_count(TTable *table) { table->data_count--; }
+
 TTable *table_ctor(int capacity) {
     // kontrola zda je požadovaná kapacita tabulky platná
     if (capacity < 2) {
@@ -384,9 +390,3 @@ TTable *modify_table_size(TTable *table, int new_capacity) {
     // vrátíme ukazatel na novou tabulku
     return new_table;
 }
-
-// Zvýší počet symbolů v tabulce o 1
-static void inc_data_count(TTable *table) { table->data_count++; }
-
-// Sníží počet symbolů v tabulce o 1
-static void dec_data_count(TTable *table) { table->data_count--; }
