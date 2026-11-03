@@ -5,6 +5,26 @@
 #include "error.h"
 
 /**
+ * @brief Struktura popisující vestavěnou (built-in) funkci
+ */
+typedef struct {
+    char *name;            /**< Název funkce */
+    DataType return_type;  /**< Návratový typ funkce */
+    int param_count;       /**< Počet parametrů funkce */
+    DataType *param_types; /**< Pole s datovými typy parametrů, NULL pokud
+                              param_count = 0*/
+} BuiltInInfo;
+
+/**
+ * @brief Funkce, která slouží k najití vestavěné funkce (ty budou
+ * inicializované v poli)
+ *
+ * @param name Název funkce
+ * @return Ukazatel na funkci v případě úspěchu, v případě neúspěchu NULL
+ */
+BuiltInInfo *find_builtin(char *name);
+
+/**
  * @brief Rozhoduje, zda je přirazení dvou datových typů v pořádku
  *
  * @param target Cílová proměnná

@@ -3,6 +3,12 @@
 #include "error.h"
 
 ErrorCode check_type_assignment(DataType target, DataType source) {
+    // Neplatné typy
+    if (target == TYPE_NONE || target == TYPE_UNDEFINED ||
+        source == TYPE_NONE || source == TYPE_UNDEFINED) {
+        return ERR_SEM_TYPE;
+    }
+
     if (target == source) {
         return ERR_OK;
     }
@@ -51,6 +57,10 @@ DataType math_operation_output(DataType first, DataType second,
 
 ErrorCode check_relation_operation(DataType first, DataType second,
                                    AstOp operation) {
+    if (first == TYPE_NONE || first == TYPE_UNDEFINED || second == TYPE_NONE ||
+        second == TYPE_UNDEFINED) {
+        return ERR_SEM_TYPE;
+    }
 
     // Operace <, <=, >, >=
     if (operation == OP_LT || operation == OP_LTE || operation == OP_GT ||
