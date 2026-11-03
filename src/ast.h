@@ -87,6 +87,8 @@ typedef enum {
                     ještě nezná kontext) */
     TYPE_UNDEFINED, /**< Reprezentuje nedefinovaný typ, pro výrazy, které nelze
                          určit (což je chyba) */
+    TYPE_ANY,       /**< Reprezentuje libovolný datový typ (využije se jen pro
+                       vestavěné funkce) */
     TYPE_INT,       /**< Reprezentuje datový typ INT */
     TYPE_DOUBLE,    /**< Reprezentuje datový typ DOUBLE */
     TYPE_STRING,    /**< Reprezentuje datový typ STRING */
