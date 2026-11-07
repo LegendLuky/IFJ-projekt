@@ -1,11 +1,70 @@
 #include "semantics.h"
 #include "ast.h"
 #include "error.h"
+#include <string.h>
 
-ErrorCode check_type_assignment(DataType target, DataType source) {
+/**
+ * @brief Struktura popisující vestavěnou (built-in) funkci
+ */
+typedef struct {
+    char *name;            /**< Název funkce */
+    DataType return_type;  /**< Návratový typ funkce */
+    int param_count;       /**< Počet parametrů funkce */
+    DataType *param_types; /**< Pole s datovými typy parametrů, NULL pokud
+                              param_count = 0*/
+} BuiltInInfo;
+
+// pole obsahující vestavěné funkce a informace o nich
+// název | návratový typ | počet parametrů | pole s datovými typy parametrů
+static BuiltInInfo built_in_functions[] = {
+    {"print", TYPE_UNIT, 1, (DataType[]){TYPE_ANY}},
+    {"readLine", TYPE_STRING, 0, NULL},
+    {"readInt", TYPE_INT, 0, NULL},
+    {"readDouble", TYPE_DOUBLE, 0, NULL},
+    {"toStr", TYPE_STRING, 1, (DataType[]){TYPE_ANY}},
+    {"toInt", TYPE_INT, 1, (DataType[]){TYPE_DOUBLE}},
+    {"strLength", TYPE_INT, 1, (DataType[]){TYPE_STRING}},
+    {"subStr", TYPE_STRING, 3, (DataType[]){TYPE_STRING, TYPE_INT, TYPE_INT}},
+    {"ord", TYPE_INT, 2, (DataType[]){TYPE_STRING, TYPE_INT}},
+    {"chr", TYPE_STRING, 1, (DataType[]){TYPE_INT}},
+};
+
+/**
+ * @brief Funkce, která slouží k najití vestavěné funkce (ty budou
+ * inicializované v poli)
+ *
+ * @param name Název funkce
+ * @return Ukazatel na funkci v případě úspěchu, v případě neúspěchu NULL
+ */
+static BuiltInInfo *find_builtin(char *name) {
+    if (name == NULL) {
+        return NULL;
+    }
+
+    // pomocná proměnná obsahující délku pole built_in_functions
+    int array_len = sizeof(built_in_functions) / sizeof(BuiltInInfo);
+
+    for (int i = 0; i < array_len; i++) {
+        if (strcmp(name, built_in_functions[i].name) == 0) {
+            return &built_in_functions[i];
+        }
+    }
+
+    return NULL;
+}
+
+/**
+ * @brief Rozhoduje, zda je přirazení dvou datových typů v pořádku
+ *
+ * @param target Cílová proměnná
+ * @param source Zdrojová proměnná
+ * @return kód podle úspěchu/neúspěchu
+ */
+static ErrorCode check_type_assignment(DataType target, DataType source) {
     // Neplatné typy
     if (target == TYPE_NONE || target == TYPE_UNDEFINED ||
-        source == TYPE_NONE || source == TYPE_UNDEFINED) {
+        source == TYPE_NONE || source == TYPE_UNDEFINED || target == TYPE_ANY ||
+        source == TYPE_ANY) {
         return ERR_SEM_TYPE;
     }
 
@@ -20,8 +79,17 @@ ErrorCode check_type_assignment(DataType target, DataType source) {
     return ERR_SEM_TYPE;
 }
 
-DataType math_operation_output(DataType first, DataType second,
-                               AstOp operation) {
+/**
+ * @brief Rozhodne o výsledném datovém typu při provedení binární operace
+ *
+ * @param first První proměnná
+ * @param second Druhá proměnná
+ * @param operation Aritmetická binární operace (nesmí být relační)
+ * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě
+ * neplatné operace
+ */
+static DataType math_operation_output(DataType first, DataType second,
+                                      AstOp operation) {
 
     // Operace + pro string
     if (operation == OP_ADD &&
@@ -55,10 +123,19 @@ DataType math_operation_output(DataType first, DataType second,
     return TYPE_UNDEFINED;
 }
 
-ErrorCode check_relation_operation(DataType first, DataType second,
-                                   AstOp operation) {
+/**
+ * @brief Rozhoduje zda je porovnání dvou proměnných relačním operátorem v
+ * pořádku
+ *
+ * @param first První proměnná
+ * @param second Druhá proměnná
+ * @param operation Relační binární operace
+ * @return kód podle úspěchu/neúspěchu
+ */
+static ErrorCode check_relation_operation(DataType first, DataType second,
+                                          AstOp operation) {
     if (first == TYPE_NONE || first == TYPE_UNDEFINED || second == TYPE_NONE ||
-        second == TYPE_UNDEFINED) {
+        second == TYPE_UNDEFINED || first == TYPE_ANY || second == TYPE_ANY) {
         return ERR_SEM_TYPE;
     }
 
@@ -107,7 +184,15 @@ ErrorCode check_relation_operation(DataType first, DataType second,
     return ERR_SEM_TYPE;
 }
 
-DataType unary_operation_output(DataType operand, AstOp operation) {
+/**
+ * @brief Rozhodne o výsledném datovém typu při provedení unární operace
+ *
+ * @param operand Zadaný operand
+ * @param operation Zadaná unární operace
+ * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě
+ * neplatné operace
+ */
+static DataType unary_operation_output(DataType operand, AstOp operation) {
     if (operation == OP_UMINUS) {
         if (operand == TYPE_INT || operand == TYPE_DOUBLE) {
             return operand;
