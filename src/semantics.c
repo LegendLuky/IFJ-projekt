@@ -1,6 +1,7 @@
 #include "semantics.h"
 #include "ast.h"
 #include "error.h"
+#include "symtable.h"
 #include <string.h>
 
 /**
@@ -200,4 +201,78 @@ static DataType unary_operation_output(DataType operand, AstOp operation) {
         return TYPE_UNDEFINED;
     }
     return TYPE_UNDEFINED;
+}
+
+/**
+ * @brief Převede výstup funkce z tabulky symbolů na chybový kód
+ *
+ * @param result Výsledek funkce z tabulky symbolů
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode tb_result_to_err(TB_result result) {
+    if (result == TABLE_OK) {
+        return ERR_OK;
+    }
+
+    if (result == TABLE_ERR_DUPLICATE) {
+        return ERR_SEM_REDEFINITION;
+    }
+
+    if (result == TABLE_ERR_NOT_FOUND) {
+        return ERR_SEM_UNDEFINED;
+    }
+
+    // TABLE_ERR_ALLOC, TABLE_ERR_FULL a TABLE_ERR_INVALID_ARG
+    return ERR_INTERNAL;
+}
+
+/**
+ * @brief Uloží funkci nalezenou v uzlu AST do tabulky symbolů
+ *
+ * @param table Tabulka symbolů
+ * @param function Uzel AST, který reprezentuje funkci
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode register_function(TTable **table, AstNode *function) {
+    // kontrola předaných argumentů
+    if (function == NULL || table == NULL || *table == NULL ||
+        (function->type != AST_FUNC && function->type != AST_MAIN_FUNC)) {
+        return ERR_INTERNAL;
+    }
+
+    // pokud má funkce stejné jméno jako built-in funkce, jedná se o redefinici
+    if (find_builtin(function->value) != NULL) {
+        return ERR_SEM_REDEFINITION;
+    }
+
+    // počet parametrů
+    int param_count = 0;
+    for (AstNode *p = function->left; p != NULL; p = p->next) {
+        param_count++;
+    }
+
+    // pole typů parametrů (NULL pokud žádné nejsou)
+    DataType *param_types = NULL;
+    if (param_count > 0) {
+        param_types = malloc(param_count * sizeof(DataType));
+
+        if (param_types == NULL) {
+            return ERR_INTERNAL;
+        }
+
+        // pomocný index i
+        int i = 0;
+        for (AstNode *p = function->left; p != NULL; p = p->next) {
+            param_types[i] = p->data_type;
+            i++;
+        }
+    }
+
+    TB_result result = insert_function(
+        table, function->value, function->data_type, param_count, param_types);
+
+    // tabulka symbolů si vytváří vlastní kopii, takže naše pole uvolníme
+    free(param_types);
+
+    return tb_result_to_err(result);
 }
