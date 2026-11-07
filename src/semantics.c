@@ -5,6 +5,16 @@
 #include <string.h>
 
 /**
+ * @brief Struktura zásobníku rozsahů platnosti (tabulek symbolů)
+ */
+typedef struct {
+    TTable **tables; /**< Pole tabulek, poslední je aktuální rozsah (tedy
+                        nejvnitřnější) */
+    int count;    /**< Počet aktuálně uložených rozsahů (tabulek) v zásobníku*/
+    int capacity; /**< Velikost pole tables */
+} ScopeStack;
+
+/**
  * @brief Struktura popisující vestavěnou (built-in) funkci
  */
 typedef struct {
@@ -275,4 +285,137 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
     free(param_types);
 
     return tb_result_to_err(result);
+}
+
+/**
+ * @brief Projde AST a uloží do tabulky symbolů všechny funkce
+ *
+ * @param table Tabulka symbolů
+ * @param program První uzel AST
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode register_all_functions(TTable **table, AstNode *program) {
+    // zkontrolujeme argumenty
+    if (program == NULL || program->type != AST_PROGRAM) {
+        return ERR_INTERNAL;
+    }
+
+    // počet nalezených main funkcí, zatím je 0
+    int main_count = 0;
+
+    for (AstNode *function = program->left; function != NULL;
+         function = function->next) {
+
+        ErrorCode err = register_function(table, function);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // kontrola mainu
+        if (function->type == AST_MAIN_FUNC) {
+            main_count++;
+
+            // main nesmí mít parametry
+            if (function->left != NULL) {
+                return ERR_SEM_ARGUMENTS;
+            }
+
+            // návratový typ musí být unit nebo neuvedený (při prvním průchodu
+            // nemusíme vědět návratový typ!)
+            if (function->data_type != TYPE_NONE &&
+                function->data_type != TYPE_UNIT) {
+                return ERR_SEM_TYPE;
+            }
+        }
+    }
+
+    // vyhodnocení počtu main funkcí (musí být jeden)
+    if (main_count == 0) {
+        return ERR_SEM_UNDEFINED;
+    }
+    if (main_count > 1) {
+        return ERR_SEM_REDEFINITION;
+    }
+
+    return ERR_OK;
+}
+
+/**
+ * @brief Do zásobníku přidá na vrchol další tabulku (rozsah)
+ *
+ * @param stack Zásobník
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_push(ScopeStack *stack) {
+    if (stack == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // pokud je zásobník plný, musíme ho zvětšit
+    if (stack->count == stack->capacity) {
+        int new_capacity;
+
+        if (stack->capacity == 0) {
+            // defaultní kapacita bude 8
+            new_capacity = 8;
+        } else {
+            new_capacity = stack->capacity * 2;
+        }
+
+        TTable **new_tables =
+            realloc(stack->tables, new_capacity * sizeof(TTable *));
+
+        if (new_tables == NULL) {
+            return ERR_INTERNAL;
+        }
+
+        stack->tables = new_tables;
+        stack->capacity = new_capacity;
+    }
+
+    // vytvoříme novou tabulku
+    TTable *table = table_ctor(8);
+    if (table == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // uložíme ji na vrchol zásobníku
+    stack->tables[stack->count] = table;
+    stack->count++;
+
+    return ERR_OK;
+}
+
+/**
+ * @brief Z vrcholu zásobníku odebere tabulku (rozsah)
+ *
+ * @param stack Zásobník
+ */
+static void scope_pop(ScopeStack *stack) {
+    if (stack == NULL || stack->tables == NULL || stack->count <= 0) {
+        return;
+    }
+
+    // uvolníme tabulku
+    table_dtor(&stack->tables[stack->count - 1]);
+    stack->count--;
+}
+
+/**
+ * @brief Uvolní paměť používanou zásobníkem s rozsahy
+ *
+ * @param stack Zásobník
+ */
+static void scope_destroy(ScopeStack *stack) {
+    if (stack == NULL) {
+        return;
+    }
+
+    while (stack->count > 0) {
+        scope_pop(stack);
+    }
+
+    free(stack->tables);
+    stack->tables = NULL;
+    stack->capacity = 0;
 }
