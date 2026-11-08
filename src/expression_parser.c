@@ -1,10 +1,11 @@
 #include "expression_parser.h"
 #include "parser.h"
+#include "error.h"
+
 #include <stdio.h>
 #include <stdbool.h>
 #include <stddef.h>
 
-#define SYNTAX_ERROR 2
 #define MAX_STACK 200
 
 typedef enum {
@@ -123,7 +124,7 @@ int parse_expression(Token *current_token) {
     while(true) {
         PrecItem *top_item = prec_stack_top_terminal(&stack);
         if(top_item == NULL) {
-            return SYNTAX_ERROR;
+            return ERR_SYNTAX;
         }
 
         //Převod tokenů na indexy do precedenční tabulky
@@ -136,7 +137,7 @@ int parse_expression(Token *current_token) {
             //Posun nového tokenu na zásobník a načtení dalšího
             PrecItem new_item = {.kind = TOKEN, .type = current_token->type};
             if (!prec_stack_push(&stack, new_item)) {
-                return SYNTAX_ERROR;
+                return ERR_SYNTAX;
             }
 
             *current_token = get_next_token();
@@ -158,7 +159,7 @@ int parse_expression(Token *current_token) {
             // Místo zredukovaných prvků dáme na zásobník jeden EXPR
             PrecItem expr_item = {.kind = EXPR, .type = TOKEN_EOF};
             if (!prec_stack_push(&stack, expr_item)) {
-                return SYNTAX_ERROR;
+                return ERR_SYNTAX;
             }
 
         } else if (stack_idx == PT_END && input_idx == PT_END) {
@@ -168,9 +169,9 @@ int parse_expression(Token *current_token) {
         } else {
             //Chybná kombinace
             printf("DEBUG CHYBA: stack_idx = %d, input_idx = %d, current_token.type = %d\n", stack_idx, input_idx, current_token->type);
-            return SYNTAX_ERROR;
+            return ERR_SYNTAX;
         }
     }
 
-    return 0;
+    return ERR_OK;
 }

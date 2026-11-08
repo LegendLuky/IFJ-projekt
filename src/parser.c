@@ -1,12 +1,11 @@
 #include "parser.h"
 #include "token.h"
 #include "expression_parser.h"
+#include "error.h"
 
 #include <stddef.h>
 #include <stdio.h>
 #include <stdbool.h>
-
-#define SYNTAX_ERROR 2
 
 
 
@@ -58,10 +57,10 @@ static int parse_program() {
 
     // Po skončení všech funkcí musíme stát na konci souboru
     if (current_token.type != TOKEN_EOF) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -70,22 +69,22 @@ static int parse_program() {
 static int parse_prolog() {
 
     if (current_token.type != TOKEN_IMPORT) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_IDENTIFIER) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_DOT) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_MUL) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -94,7 +93,7 @@ static int parse_prolog() {
         current_token = get_next_token();
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -112,7 +111,7 @@ static int parse_function_list() {
         return res;
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -121,48 +120,48 @@ static int parse_function_list() {
 static int parse_function_definition() {
     int res = parse_main_optional();
     if (res != 0) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
 
     // Kontrola klíčového slova "def"
     if (current_token.type != TOKEN_DEF) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     // Kontrola názvu funkce
     if (current_token.type != TOKEN_IDENTIFIER) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     // Kontrola závorky
     if (current_token.type != TOKEN_LBRACKET) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     // zpracování parametrů
     res = parse_parameters_optional();
     if (res != 0) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
 
     // Kontrola závorky
     if (current_token.type != TOKEN_RBRACKET) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     // Zpracování návratového typu
     res = parse_return_type_optional();
     if (res != 0) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
 
     // Kontrola "="
     if (current_token.type != TOKEN_ASSIGN) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -185,7 +184,7 @@ static int parse_function_next() {
     }
 
     // Žádné další funkce
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -202,7 +201,7 @@ static int parse_main_optional() {
     }
     // Pokud tam @main nebyl, uplatní se pravidlo ε
     // V obou případech vracíme 0
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -220,7 +219,7 @@ static int parse_return_type_optional() {
     }
 
     // Funkce je bez návratového typu
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -243,7 +242,7 @@ static int parse_parameters_optional() {
     }
 
     // Funkce je bez parametrů
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -262,7 +261,7 @@ static int parse_parameter_next() {
     }
 
     // Konec parametrů
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -270,12 +269,12 @@ static int parse_parameter_next() {
  */
 static int parse_parameter() {
     if (current_token.type != TOKEN_IDENTIFIER) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_COLON) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -283,7 +282,7 @@ static int parse_parameter() {
     if (res != 0) {
         return res;
     }
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -310,7 +309,7 @@ static int parse_block() {
         return res;
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -327,7 +326,7 @@ static int parse_statement_list() {
         return res;
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -348,7 +347,7 @@ static int parse_statement_next() {
     }
 
     // Konec příkazů
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -386,10 +385,10 @@ static int parse_statement() {
     case TOKEN_EOF:
     case TOKEN_DEF:
     case TOKEN_MAIN:
-        return 0;
+        return ERR_OK;
 
     default:
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
 }
 
@@ -399,12 +398,12 @@ static int parse_statement() {
 static int parse_variable_definition() {
     // Proměnná musí začínat "val" nebo "var"
     if (current_token.type != TOKEN_VAL && current_token.type != TOKEN_VAR) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_IDENTIFIER) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -414,7 +413,7 @@ static int parse_variable_definition() {
     }
 
     if (current_token.type != TOKEN_ASSIGN) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -432,7 +431,7 @@ static int parse_variable_type() {
     }
 
     // Proměnná nemá typ
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -444,10 +443,10 @@ static int parse_parameter_type() {
         current_token.type == TOKEN_UNIT) {
 
         current_token = get_next_token();
-        return 0;
+        return ERR_OK;
     }
 
-    return SYNTAX_ERROR; // Neplatný datový typ
+    return ERR_SYNTAX; // Neplatný datový typ
 }
 
 /**
@@ -456,12 +455,12 @@ static int parse_parameter_type() {
 static int parse_assignment() {
 
     if (current_token.type != TOKEN_IDENTIFIER) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_ASSIGN) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -474,7 +473,7 @@ static int parse_assignment() {
 static int parse_return_from_function() {
 
     if (current_token.type != TOKEN_RETURN) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -482,7 +481,7 @@ static int parse_return_from_function() {
     // samostatný return
     if (current_token.type == TOKEN_EOL ||
         current_token.type == TOKEN_SEMICOLON) {
-        return 0;
+        return ERR_OK;
     }
 
     // Jinak za return následuje výraz
@@ -491,7 +490,7 @@ static int parse_return_from_function() {
         return res;
     }
 
-    return 0;
+    return ERR_OK;
 }
 
 /**
@@ -501,7 +500,7 @@ static int parse_return_from_function() {
 static int parse_if_statement() {
 
     if (current_token.type != TOKEN_IF) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -511,12 +510,12 @@ static int parse_if_statement() {
     }
 
     if (current_token.type != TOKEN_THEN) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -531,12 +530,12 @@ static int parse_if_statement() {
     }
 
     if (current_token.type != TOKEN_ELSE) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -549,7 +548,7 @@ static int parse_if_statement() {
 static int parse_while_statement() {
 
     if (current_token.type != TOKEN_WHILE) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -559,12 +558,12 @@ static int parse_while_statement() {
     }
 
     if (current_token.type != TOKEN_DO) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
-        return SYNTAX_ERROR;
+        return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
@@ -572,5 +571,5 @@ static int parse_while_statement() {
     if (res != 0) {
         return res;
     }
-    return 0;
+    return ERR_OK;
 }
