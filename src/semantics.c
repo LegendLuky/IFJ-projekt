@@ -17,6 +17,15 @@ typedef struct {
 } ScopeStack;
 
 /**
+ * @brief Struktura uchovávající stav sémantické analýzy
+ */
+typedef struct {
+    TTable *functions; /**< Tabulka symbolů s uloženými funkcemi */
+    ScopeStack scopes; /**< Zásobník rozsahů platnosti */
+    // pravděpodobně ještě něco přibyde
+} AnalysisContext;
+
+/**
  * @brief Struktura popisující vestavěnou (built-in) funkci
  */
 typedef struct {
@@ -67,7 +76,7 @@ static BuiltInInfo *find_builtin(char *name) {
 }
 
 /**
- * @brief Rozhoduje, zda je přirazení dvou datových typů v pořádku
+ * @brief Rozhoduje, zda je přiřazení dvou datových typů v pořádku
  *
  * @param target Cílová proměnná
  * @param source Zdrojová proměnná
@@ -468,4 +477,39 @@ static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
     }
 
     return ERR_SEM_UNDEFINED;
+}
+
+/**
+ * @brief Vloží uzel určený pro implicitní konverzi z int na double před uzel,
+ * který reprezentuje int (obalí ho)
+ *
+ * @param int_node Adresa ukazatele na uzel, který bude implicitně konvertován
+ * (MUSÍ MÍT TYPE_INT)
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode wrap_int2double(AstNode **int_node) {
+    if (int_node == NULL || *int_node == NULL ||
+        (*int_node)->data_type != TYPE_INT) {
+        return ERR_INTERNAL;
+    }
+
+    // nový uzel konverze (bude double, jelikož konvertujeme na double)
+    AstNode *double_node = ast_new(AST_INT2DOUBLE, (*int_node)->line);
+
+    if (double_node == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    double_node->data_type = TYPE_DOUBLE;
+
+    // původní výraz mohl být v seznamu
+    double_node->next = (*int_node)->next;
+
+    // původní výraz je už jen operandem konverze
+    (*int_node)->next = NULL;
+
+    double_node->left = *int_node;
+    *int_node = double_node;
+
+    return ERR_OK;
 }
