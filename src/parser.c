@@ -296,7 +296,8 @@ static int parse_body() {
     }
 
     // jednořádkové tělo s výrazem
-    return parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    return parse_expression(&current_token, &expr_node);
 }
 
 /**
@@ -372,13 +373,14 @@ static int parse_statement() {
         if (peek_next_token().type == TOKEN_ASSIGN) {
             return parse_assignment();
         }
-        return parse_expression(&current_token);
+        AstNode *expr_node = NULL;
+        return parse_expression(&current_token, &expr_node);
 
     case TOKEN_INT_LITERAL:
     case TOKEN_DOUBLE_LITERAL:
     case TOKEN_STRING_LITERAL:
     case TOKEN_LBRACKET:
-        return parse_expression(&current_token);
+        return parse_expression(&current_token, &expr_node);
 
     // Tyto tokeny znamenají konec bloku nebo funkce
     case TOKEN_ELSE:
@@ -417,7 +419,8 @@ static int parse_variable_definition() {
     }
     current_token = get_next_token();
 
-    return parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    return parse_expression(&current_token, &expr_node);
 }
 
 /**
@@ -464,7 +467,8 @@ static int parse_assignment() {
     }
     current_token = get_next_token();
 
-    return parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    return parse_expression(&current_token, &expr_node);
 }
 
 /**
@@ -485,7 +489,8 @@ static int parse_return_from_function() {
     }
 
     // Jinak za return následuje výraz
-    int res = parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    int res = parse_expression(&current_token, &expr_node);
     if (res != 0) {
         return res;
     }
@@ -504,7 +509,8 @@ static int parse_if_statement() {
     }
     current_token = get_next_token();
 
-    int res = parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    int res = parse_expression(&current_token, &expr_node);
     if (res != 0) {
         return res;
     }
@@ -552,7 +558,8 @@ static int parse_while_statement() {
     }
     current_token = get_next_token();
 
-    int res = parse_expression(&current_token);
+    AstNode *expr_node = NULL;
+    int res = parse_expression(&current_token, &expr_node);
     if (res != 0) {
         return res;
     }

@@ -6,7 +6,7 @@ SRCS = src/main.c src/parser.c src/expression_parser.c
 OBJS = $(SRCS:.c=.o)
 
 TEST_TARGET = test_parser
-TEST_SRCS = src/parser.c tests/test_parser.c src/expression_parser.c
+TEST_SRCS = src/parser.c tests/test_parser.c src/expression_parser.c src/ast.c
 
 .PHONY: all build clean format
 
