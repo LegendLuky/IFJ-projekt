@@ -419,3 +419,51 @@ static void scope_destroy(ScopeStack *stack) {
     stack->tables = NULL;
     stack->capacity = 0;
 }
+
+/**
+ * @brief Vloží deklarovanou proměnnou do tabulky na vrcholu zásobníku
+ *
+ * @param stack Zásobník
+ * @param key Název proměnné
+ * @param type Datový typ proměnné
+ * @param is_mutable Rozhoduje, zda lze proměnnou měnit v průběhu
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type,
+                               bool is_mutable) {
+    if (stack == NULL || stack->count == 0 || key == NULL || type == TYPE_ANY ||
+        type == TYPE_NONE || type == TYPE_UNDEFINED) {
+        return ERR_INTERNAL;
+    }
+
+    TTable **table = &stack->tables[stack->count - 1];
+
+    return tb_result_to_err(insert_variable(table, key, type, is_mutable));
+}
+
+/**
+ * @brief Vyhledá nejbližší definici proměnné (tedy nejblíže vrcholu zásobníku)
+ *
+ * @param stack Zásobník
+ * @param key Název proměnné
+ * @param output Data, do kterých uložíme výslednou proměnnou
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
+    if (stack == NULL || key == NULL || output == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    for (int i = stack->count - 1; i >= 0; i--) {
+
+        bool found = false;
+        TData data = get_data(stack->tables[i], key, &found);
+
+        if (found) {
+            *output = data;
+            return ERR_OK;
+        }
+    }
+
+    return ERR_SEM_UNDEFINED;
+}
