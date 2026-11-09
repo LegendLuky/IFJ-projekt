@@ -513,3 +513,269 @@ static ErrorCode wrap_int2double(AstNode **int_node) {
 
     return ERR_OK;
 }
+
+/**
+ * @brief Určí, zda je zadaná operace relační (pomocná funkce pro analyze_expr
+ * při analýze binární operace)
+ *
+ * @param operation Operace
+ * @return True pokud jde o relační operaci, jinak false
+ */
+static bool is_relation_op(AstOp operation) {
+    return operation == OP_LT || operation == OP_LTE || operation == OP_GT ||
+           operation == OP_GTE || operation == OP_EQ || operation == OP_NEQ;
+}
+
+// prototyp funkce výše, protože ho potřebují i pomocné funkce, které budou
+// používány v analyze_expr
+static ErrorCode analyze_expr(SemContext *context, AstNode **expr);
+
+/**
+ * @brief Pomocná funkce, zanalyzuje argumenty zavolané funkce a jejich
+ * správnost
+ *
+ * @param context Kontext sémantické analýzy
+ * @param call AST uzel volání funkce (argumenty jsou v left, další přes next u
+ * daného argumentu)
+ * @param param_count Očekávaný počet parametrů
+ * @param param_types Očekávané typy parametrů
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_call_args(SemContext *context, AstNode *call,
+                                   int param_count, DataType *param_types) {
+    // zanalyzujeme každý argument volané funkce
+    int arg_count = 0;
+    for (AstNode **arg = &call->left; *arg != NULL; arg = &(*arg)->next) {
+        ErrorCode err = analyze_expr(context, arg);
+        if (err != ERR_OK) {
+            return err;
+        }
+        arg_count++;
+    }
+
+    // pokud je počet volaných parametrů jiný než počet očekávaných parametrů,
+    // končíme
+    if (arg_count != param_count) {
+        return ERR_SEM_ARGUMENTS;
+    }
+
+    // pomocný index
+    int i = 0;
+    for (AstNode **arg = &call->left; *arg != NULL; arg = &(*arg)->next) {
+        DataType expected = param_types[i];
+        DataType actual = (*arg)->data_type;
+        i++;
+
+        // zpracujeme parametr, který přijímá cokoliv (např print), jen nesmí
+        // být TYPE_BOOL
+        if (expected == TYPE_ANY) {
+            if (actual == TYPE_BOOL) {
+                return ERR_SEM_ARGUMENTS;
+            }
+            // argument je v pořádku, můžeme rovnou zkontrolovat další
+            continue;
+        }
+
+        // check_type_assignment vrátí v případě chyby ERR_SEM_TYPE, v tomto
+        // případě se však jedná o ERR_SEM_ARGUMENTS
+        if (check_type_assignment(expected, actual) != ERR_OK) {
+            return ERR_SEM_ARGUMENTS;
+        }
+
+        // implicitní konverze z int na double
+        if (expected == TYPE_DOUBLE && actual == TYPE_INT) {
+            ErrorCode err = wrap_int2double(arg);
+            if (err != ERR_OK) {
+                return err;
+            }
+        }
+    }
+
+    return ERR_OK;
+}
+
+/**
+ * @brief Zanalyzuje volání funkce a zapíše do uzlu její návratový typ
+ *
+ * @param context Kontext sémantické analýzy
+ * @param call Uzel volání funkce
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_call(SemContext *context, AstNode *call) {
+    if (context == NULL || call == NULL || call->type != AST_CALL) {
+        return ERR_INTERNAL;
+    }
+
+    // pomocné proměnné
+    int param_count;
+    DataType *param_types;
+    DataType return_type;
+
+    BuiltInInfo *builtin = find_builtin(call->value);
+    if (builtin != NULL) {
+        // zpracování vestavěné funkce
+        param_count = builtin->param_count;
+        param_types = builtin->param_types;
+        return_type = builtin->return_type;
+    } else {
+        // pokusíme se funkci najít
+        bool found = false;
+        TData function = get_data(context->functions, call->value, &found);
+        if (!found) {
+            return ERR_SEM_UNDEFINED;
+        }
+
+        // funkce existuje
+        param_count = function.param_count;
+        param_types = function.param_types;
+        return_type = function.type;
+    }
+
+    // zkontrolujeme parametry funkce
+    ErrorCode err = analyze_call_args(context, call, param_count, param_types);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    if (return_type == TYPE_NONE || return_type == TYPE_UNDEFINED) {
+        // TODO: návratový typ zatím neodvozený
+        return ERR_INTERNAL;
+    }
+
+    call->data_type = return_type;
+    return ERR_OK;
+}
+
+/**
+ * @brief Zanalyzuje výraz, určí jeho datový typ a zapíše ho do uzlu
+ *
+ * @param context Kontext sémantické analýzy
+ * @param expr Adresa ukazatele na uzel (výraz)
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
+    if (context == NULL || expr == NULL || *expr == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // lokální alias pro jednodušší zápis
+    AstNode *node = *expr;
+
+    // u literálů je datový typ dán typem uzlu
+    if (node->type == AST_INT_LIT) {
+        node->data_type = TYPE_INT;
+        return ERR_OK;
+    }
+
+    if (node->type == AST_DOUBLE_LIT) {
+        node->data_type = TYPE_DOUBLE;
+        return ERR_OK;
+    }
+
+    if (node->type == AST_STRING_LIT) {
+        node->data_type = TYPE_STRING;
+        return ERR_OK;
+    }
+
+    if (node->type == AST_UNIT_LIT) {
+        node->data_type = TYPE_UNIT;
+        return ERR_OK;
+    }
+
+    // u identifikátoru zjistíme typ proměnné podle nejbližší definice ze
+    // zásobníku rozsahů platnosti
+    if (node->type == AST_ID) {
+
+        // pro uložení výsledku
+        TData variable;
+
+        // vyhledáme proměnnou
+        ErrorCode err = scope_lookup(&context->scopes, node->value, &variable);
+
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        node->data_type = variable.type;
+        return ERR_OK;
+    }
+
+    // zpracování unární operace
+    if (node->type == AST_UNARY) {
+
+        // unární operace má operand v levém poduzlu, ten rekurzivně
+        // zkontrolujeme
+        ErrorCode err = analyze_expr(context, &node->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        DataType result =
+            unary_operation_output(node->left->data_type, node->op);
+        if (result == TYPE_UNDEFINED) {
+            return ERR_SEM_TYPE;
+        }
+
+        node->data_type = result;
+        return ERR_OK;
+    }
+
+    // zpracování binární operace
+    if (node->type == AST_BINARY) {
+        // rekurzivně zkontrolujeme levý operand
+        ErrorCode err = analyze_expr(context, &node->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // rekurzivně zkontrolujeme pravý operand
+        err = analyze_expr(context, &node->right);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // uložíme si datový typ do vlastních proměnných
+        DataType left_type = node->left->data_type;
+        DataType right_type = node->right->data_type;
+
+        // bez rozšíření BOOLTHEN zatím nepodporujeme operandy typu TYPE_BOOL
+        if (left_type == TYPE_BOOL || right_type == TYPE_BOOL) {
+            return ERR_SEM_TYPE;
+        }
+
+        if (is_relation_op(node->op)) {
+            // relační operace
+            err = check_relation_operation(left_type, right_type, node->op);
+            if (err != ERR_OK) {
+                return err;
+            }
+
+            node->data_type = TYPE_BOOL;
+        } else {
+            // aritmetická operace
+            DataType result =
+                math_operation_output(left_type, right_type, node->op);
+            if (result == TYPE_UNDEFINED) {
+                return ERR_SEM_TYPE;
+            }
+
+            node->data_type = result;
+        }
+
+        // vyřešíme implicitní konverzi int na double pokud je potřeba
+        if (left_type == TYPE_INT && right_type == TYPE_DOUBLE) {
+            return wrap_int2double(&node->left);
+        }
+        if (left_type == TYPE_DOUBLE && right_type == TYPE_INT) {
+            return wrap_int2double(&node->right);
+        }
+        return ERR_OK;
+    }
+
+    // zpracování volání funkce
+    if (node->type == AST_CALL) {
+        return analyze_call(context, node);
+    }
+
+    return ERR_INTERNAL;
+}
