@@ -23,7 +23,7 @@ typedef struct {
     TTable *functions; /**< Tabulka symbolů s uloženými funkcemi */
     ScopeStack scopes; /**< Zásobník rozsahů platnosti */
     // pravděpodobně ještě něco přibyde
-} AnalysisContext;
+} SemContext;
 
 /**
  * @brief Struktura popisující vestavěnou (built-in) funkci
