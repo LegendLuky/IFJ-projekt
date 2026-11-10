@@ -32,6 +32,7 @@ typedef enum {
     // Operátory a oddělovače
     TOKEN_MAIN,      // @main
     TOKEN_DOT,       // .
+    TOKEN_NOT,       // !
     TOKEN_LBRACKET,  // (
     TOKEN_RBRACKET,  // )
     TOKEN_COLON,     // :
