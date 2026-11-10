@@ -1,0 +1,13 @@
+import ifj26.*
+
+@main def main(): Unit =
+    var x = 5
+    var y = 10
+    
+    while x < y do
+        x = x + 1
+        var z = 15
+        var z = 20 
+
+    print(z)
+    print("\n")

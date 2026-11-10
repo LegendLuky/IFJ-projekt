@@ -1,0 +1,15 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val x = 10
+    val y = 10
+    
+    if x == y then
+        val z = 15
+        val z = 20 
+    else 
+        val z = 15
+        val z = 20
+
+    print(z)
+    print("\n")

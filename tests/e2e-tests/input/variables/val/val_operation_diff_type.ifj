@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val x = 3
+    val y = 5.5
+    val z = 3
+
+    z = x + y * z
+
+    print(toStr(z))
+    print("\n")
