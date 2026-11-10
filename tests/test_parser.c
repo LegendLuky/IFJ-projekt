@@ -2,6 +2,48 @@
 #include <stddef.h>
 #include "../src/parser.h"
 #include "../src/token.h"
+#include "../src/ast.h"
+
+
+// Pomocná rekurzivní funkce pro vytištění AST
+void ast_print(AstNode *node, int indent) {
+    if (node == NULL) return;
+
+    for (int i = 0; i < indent; i++) printf("  ");
+
+    // Vytiskneme typ uzlu a hodnotu, pokud ji uzel má
+    printf("Node type: %d", node->type);
+    if (node->value) {
+        printf(" (val: '%s')", node->value);
+    }
+    printf("\n");
+
+    // Rekurzivně projdeme podstromy
+    if (node->left) {
+        for (int i = 0; i < indent; i++) printf("  ");
+        printf(" [LEFT]:\n");
+        ast_print(node->left, indent + 2);
+    }
+    if (node->right) {
+        for (int i = 0; i < indent; i++) printf("  ");
+        printf(" [RIGHT]:\n");
+        ast_print(node->right, indent + 2);
+    }
+    if (node->third) {
+        for (int i = 0; i < indent; i++) printf("  ");
+        printf(" [THIRD]:\n");
+        ast_print(node->third, indent + 2);
+    }
+
+    // Sourozence v seznamu (příkazy, parametry, funkce) projdeme přes next
+    if (node->next) {
+        for (int i = 0; i < indent; i++) printf("  ");
+        printf(" [NEXT]:\n");
+        ast_print(node->next, indent);
+    }
+}
+
+
 
 // Mock scanneru pro automatické testy parseru
 static Token test_tokens[] = {
@@ -93,12 +135,24 @@ Token peek_next_token(void) {
 }
 
 int main(void) {
-    int result = parse();
-    if (result == 0) {
-        printf("SUCCESS: Syntakticka analyza probehla v poradku!\n");
-    } else {
-        printf("ERROR: Syntakticka chyba! Kod chyby: %d\n", result);
+    
+    AstNode *ast = NULL;
+    int res = parse(&ast);
+
+    if (res == 0 && ast != NULL) {
+        printf("\n--- Vygenerovany AST strom ---\n");
+        ast_print(ast, 0);
+
+        // Ověříme, že ast_free nespadne na zacyklení nebo neplatném ukazateli
+        ast_free(ast);
+        printf("\nAST uspesne uvolnen z pameti.\n");
     }
 
-    return result;
+    if (res == 0) {
+        printf("SUCCESS: Syntakticka analyza probehla v poradku!\n");
+    } else {
+        printf("ERROR: Syntakticka chyba! Kod chyby: %d\n", res);
+    }
+
+    return res;
 }

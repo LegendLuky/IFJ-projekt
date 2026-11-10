@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L // kvůli používání strdup
+
 #include "parser.h"
 #include "token.h"
 #include "expression_parser.h"
@@ -6,66 +8,76 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdbool.h>
+#include <stdlib.h>
+#include <string.h>
 
 
-
+//Globální proměnná pro uchování aktuálně zpracovávaného tokenu
 static Token current_token;
 
-// Prototypy privátních funkcí parseru
-static int parse_program(void);
-static int parse_prolog(void);
-static int parse_function_list(void);
-static int parse_function_definition(void);
-static int parse_function_next(void);
-static int parse_main_optional(void);
-static int parse_parameters_optional(void);
-static int parse_return_type_optional(void);
-static int parse_body(void);
-static int parse_parameter_type(void);
-static int parse_parameter(void);
-static int parse_parameter_next(void);
-static int parse_block(void);
-static int parse_statement_list(void);
-static int parse_statement(void);
-static int parse_statement_next(void);
-static int parse_variable_definition(void);
-static int parse_variable_type(void);
-static int parse_assignment(void);
-static int parse_return_from_function(void);
-static int parse_if_statement(void);
-static int parse_while_statement(void);
+//Prototypy privátních funkcí parseru
 
-// Hlavní vstupní bod parseru
-int parse(void) {
+static int parse_program(AstNode **out_ast);
+static int parse_prolog(void);
+static int parse_function_list(AstNode **out_list);
+static int parse_function_definition(AstNode **out_node);
+static int parse_function_next(AstNode **out_list);
+static int parse_main_optional(void);
+static int parse_parameters_optional(AstNode **out_list);
+static int parse_return_type_optional(AstNode *func_node);
+static int parse_body(AstNode **out_node);
+static int parse_parameter_type(DataType *out_type);
+static int parse_parameter(AstNode **out_node);
+static int parse_parameter_next(AstNode **out_list);
+static int parse_block(AstNode **out_node);
+static int parse_statement_list(AstNode **out_list);
+static int parse_statement(AstNode **out_node);
+static int parse_statement_next(AstNode **out_list);
+static int parse_variable_definition(AstNode **out_node);
+static int parse_variable_type(DataType *out_type);
+static int parse_assignment(AstNode **out_node);
+static int parse_return_from_function(AstNode **out_node);
+static int parse_if_statement(AstNode **out_node);
+static int parse_while_statement(AstNode **out_node);
+
+// Hlavní vstupní funkce parseru
+int parse(AstNode **out_ast) {
     current_token = get_next_token();
-    return parse_program();
+    return parse_program(out_ast);
 }
 
-/**
- * Počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>
- */
-static int parse_program() {
+//Kontrola počátečního pravidla gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>
+static int parse_program(AstNode **out_ast) {
     int res = parse_prolog();
     if (res != 0) {
         return res;
     }
 
-    res = parse_function_list();
+    //Vytvoříme hlavní uzel celého programu
+    AstNode *program_node = ast_new(AST_PROGRAM, current_token.line);
+    if (!program_node) {
+        return ERR_INTERNAL;
+    }
+
+    //Načteme seznam funkcí a dáme ho do prog_node->left
+    res = parse_function_list(&(program_node->left));
     if (res != 0) {
+        ast_free(program_node);
         return res;
     }
 
-    // Po skončení všech funkcí musíme stát na konci souboru
+    //Po skončení všech funkcí musíme stát na konci souboru
     if (current_token.type != TOKEN_EOF) {
+        ast_free(program_node);
         return ERR_SYNTAX;
     }
 
+    //Předáme vytvořený uzel ven
+    *out_ast = program_node;
     return ERR_OK;
 }
 
-/**
- * Kontrola importu na začátku programu
- */
+//Kontrola importu na začátku programu
 static int parse_prolog() {
 
     if (current_token.type != TOKEN_IMPORT) {
@@ -96,17 +108,22 @@ static int parse_prolog() {
     return ERR_OK;
 }
 
-/**
- * Zpracování seznamu definicí funkcí
- */
-static int parse_function_list() {
+//Zpracování seznamu definicí funkcí
+static int parse_function_list(AstNode **out_list) {
 
-    int res = parse_function_definition();
+    AstNode *function_node = NULL;
+
+    // Získáme uzel pro první funkci
+    int res = parse_function_definition(&function_node);
     if (res != 0) {
         return res;
     }
 
-    res = parse_function_next();
+    //Nastavím první funkci jako začátek seznamu (prog_node->left)
+    *out_list = function_node;
+
+    //Rekurzivní načtení dalších funkcí a připojení na první funkci přes next
+    res = parse_function_next(out_list);
     if (res != 0) {
         return res;
     }
@@ -114,14 +131,16 @@ static int parse_function_list() {
     return ERR_OK;
 }
 
-/**
- * Definice jedné funkce: @main def function(parameters): return_type = <BODY>
- */
-static int parse_function_definition() {
-    int res = parse_main_optional();
-    if (res != 0) {
-        return ERR_SYNTAX;
+//Definice jedné funkce: @main def function(parameters): return_type = <BODY>
+static int parse_function_definition(AstNode **out_node) {
+    bool is_main = false;
+    int line = current_token.line;
+
+    // Volitelný main
+    if (current_token.type == TOKEN_MAIN) {
+        is_main = true;
     }
+    parse_main_optional();
 
     // Kontrola klíčového slova "def"
     if (current_token.type != TOKEN_DEF) {
@@ -133,63 +152,93 @@ static int parse_function_definition() {
     if (current_token.type != TOKEN_IDENTIFIER) {
         return ERR_SYNTAX;
     }
+    char *function_name = strdup(current_token.value); //Uložíme název funkce
     current_token = get_next_token();
+
+
+    // Vytvoříme uzel pro funkci
+    AstNode *function_node = NULL;
+    if (is_main) {
+        function_node = ast_new(AST_MAIN_FUNC, line);
+    } else {
+        function_node = ast_new(AST_FUNC, line);
+    }
+    if (!function_node) {
+        free(function_name);
+        return ERR_INTERNAL;
+    }
+    function_node->value = function_name;
+
 
     // Kontrola závorky
     if (current_token.type != TOKEN_LBRACKET) {
+        ast_free(function_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    // zpracování parametrů
-    res = parse_parameters_optional();
+    // zpracování parametrů -> zapíše se do function_node->left
+    int res = parse_parameters_optional(&(function_node->left));
     if (res != 0) {
+        ast_free(function_node);
         return ERR_SYNTAX;
     }
 
     // Kontrola závorky
     if (current_token.type != TOKEN_RBRACKET) {
+        ast_free(function_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     // Zpracování návratového typu
-    res = parse_return_type_optional();
+    res = parse_return_type_optional(function_node);
     if (res != 0) {
-        return ERR_SYNTAX;
+        ast_free(function_node);
+        return res;
     }
 
     // Kontrola "="
     if (current_token.type != TOKEN_ASSIGN) {
+        ast_free(function_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    // Zpracování těla funkce
-    return parse_body();
+    // Zpracování těla funkce -> jde do func_node->right
+    res = parse_body(&(function_node->right));
+    if (res != 0) {
+        ast_free(function_node);
+        return res;
+    }
+
+    *out_node = function_node;
+    return ERR_OK;
 }
 
-/**
- * Rekurzivní zpracování všech funkcí v seznamu
- */
-static int parse_function_next() {
+//Rekurzivní zpracování všech funkcí v seznamu
+static int parse_function_next(AstNode **out_list) {
     // Pokračuji pokud je další token "def" nebo "@main"
     if (current_token.type == TOKEN_DEF || current_token.type == TOKEN_MAIN) {
-        int res = parse_function_definition();
+
+        AstNode *next_function_node = NULL;
+
+        int res = parse_function_definition(&next_function_node);
         if (res != 0) {
             return res;
         }
 
-        return parse_function_next();
+        //Připojí novou funkci na konec seznamu přes node->next
+        ast_list_append(out_list, next_function_node);
+
+        return parse_function_next(out_list);
     }
 
     // Žádné další funkce
     return ERR_OK;
 }
 
-/**
- * Kontrola volitelného tokenu @main před funkcí
- */
+//Kontrola volitelného tokenu @main před funkcí
 static int parse_main_optional() {
     //@main EOL | @main | ε
     if (current_token.type == TOKEN_MAIN) {
@@ -204,108 +253,151 @@ static int parse_main_optional() {
     return ERR_OK;
 }
 
-/**
- * Volitelný návratový typ funkce
- */
-static int parse_return_type_optional() {
+//Volitelný návratový typ funkce
+static int parse_return_type_optional(AstNode *func_node) {
     // kontrola ":" před typem
     if (current_token.type == TOKEN_COLON) {
         current_token = get_next_token();
 
-        int res = parse_parameter_type();
+        DataType data_type;
+        int res = parse_parameter_type(&data_type);
         if (res != 0) {
             return res;
         }
+
+        func_node->data_type = data_type;
     }
 
     // Funkce je bez návratového typu
     return ERR_OK;
 }
 
-/**
- * Volitelné parametry funkce
- */
-static int parse_parameters_optional() {
+//Volitelné parametry funkce
+static int parse_parameters_optional(AstNode **out_list) {
     // kontrola zda se nachazi alespoň jeden parametr
-
     if (current_token.type == TOKEN_IDENTIFIER) {
 
-        int res = parse_parameter();
+        AstNode *param_node = NULL;
+
+        int res = parse_parameter(&param_node);
         if (res != 0) {
             return res;
         }
 
-        res = parse_parameter_next();
+        *out_list = param_node;
+
+        res = parse_parameter_next(out_list);
         if (res != 0) {
             return res;
         }
     }
 
-    // Funkce je bez parametrů
+    // Funkce je bez parametrů (*out_list zůstane NULL)
     return ERR_OK;
 }
 
-/**
- * Rekurentní zpracování všech parametrů funkce
- */
-static int parse_parameter_next() {
+//Rekurentní zpracování všech parametrů funkce
+static int parse_parameter_next(AstNode **out_list) {
     // Kontrola ","
     if (current_token.type == TOKEN_COMMA) {
         current_token = get_next_token();
-        int res = parse_parameter();
+
+        AstNode *next_param = NULL;
+        int res = parse_parameter(&next_param);
         if (res != 0) {
             return res;
         }
 
-        return parse_parameter_next();
+        // Připojíme nový parametr na konec seznamu přes node->next
+        ast_list_append(out_list, next_param);
+
+        return parse_parameter_next(out_list);
     }
 
     // Konec parametrů
     return ERR_OK;
 }
 
-/**
- * Zpracování jednotlivích parametrů funkce: IDENTIFIER:TYPE
- */
-static int parse_parameter() {
+//Zpracování jednotlivých parametrů funkce: IDENTIFIER:TYPE
+static int parse_parameter(AstNode **out_node) {
     if (current_token.type != TOKEN_IDENTIFIER) {
         return ERR_SYNTAX;
     }
+
+    //Uložíme si jméno parametru
+    char *param_name = strdup(current_token.value);
+    int line = current_token.line;
+
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_COLON) {
+        free(param_name);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    int res = parse_parameter_type();
+    DataType data_type;
+    int res = parse_parameter_type(&data_type);
     if (res != 0) {
+        free(param_name);
         return res;
     }
+
+    AstNode *node = ast_new(AST_PARAM, line);
+    if (!node) {
+        free(param_name);
+        return ERR_INTERNAL;
+    }
+    node->value = param_name;
+    node->data_type = data_type;
+
+    *out_node = node;
+
     return ERR_OK;
 }
 
-/**
- * Zpracování těla funkce
- */
-static int parse_body() {
+//Zpracování těla funkce
+static int parse_body(AstNode **out_node) {
 
     if (current_token.type == TOKEN_EOL) {
         current_token = get_next_token();
-        return parse_block();
+        return parse_block(out_node);
     }
 
     // jednořádkové tělo s výrazem
-    AstNode *expr_node = NULL;
-    return parse_expression(&current_token, &expr_node);
+    return parse_expression(&current_token, out_node);
 }
 
-/**
- * zpracování bloku příkazů
- */
-static int parse_block() {
+//zpracování bloku příkazů
+static int parse_block(AstNode **out_node) {
+    int line = current_token.line;
+    AstNode *block_node = ast_new(AST_BLOCK, line);
+    if(!block_node) {
+        return ERR_INTERNAL;
+    }
 
-    int res = parse_statement_list();
+    int res = parse_statement_list(&(block_node->left));
+    if (res != 0) {
+        ast_free(block_node);
+        return res;
+    }
+
+    *out_node = block_node;
+    return ERR_OK;
+}
+
+//Zpracování seznamu příkazů v bloku
+static int parse_statement_list(AstNode **out_list) {
+    AstNode *statement_node = NULL;
+
+    int res = parse_statement(&statement_node);
+    if (res != 0) {
+        return res;
+    }
+
+    *out_list = statement_node;
+
+    res = parse_statement_next(out_list);
     if (res != 0) {
         return res;
     }
@@ -313,80 +405,109 @@ static int parse_block() {
     return ERR_OK;
 }
 
-/**
- * Zpracování seznamu příkazů v bloku
- */
-static int parse_statement_list() {
-    int res = parse_statement();
-    if (res != 0) {
-        return res;
-    }
-
-    res = parse_statement_next();
-    if (res != 0) {
-        return res;
-    }
-
-    return ERR_OK;
-}
-
-/**
- * rekurentní zpracování všech příkazů v seznamu
- */
-static int parse_statement_next() {
+//Rekurentní zpracování všech příkazů v seznamu
+static int parse_statement_next(AstNode **out_list) {
     // Příkazy mohou být odděleny buď EOL, nebo středníkem
-    if (current_token.type == TOKEN_EOL ||
-        current_token.type == TOKEN_SEMICOLON) {
+    if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
         current_token = get_next_token();
 
-        int res = parse_statement();
+        AstNode *next_statement = NULL;
+
+        int res = parse_statement(&next_statement);
         if (res != 0) {
             return res;
         }
 
-        return parse_statement_next();
+        if (next_statement != NULL) {
+            ast_list_append(out_list, next_statement);
+        }
+
+        return parse_statement_next(out_list);
     }
 
     // Konec příkazů
     return ERR_OK;
 }
 
-/**
- * Rozhodnutí o typu příkazu
- */
-static int parse_statement() {
+//Rozhodnutí o typu příkazu
+static int parse_statement(AstNode **out_node) {
     switch (current_token.type) {
     case TOKEN_VAL:
     case TOKEN_VAR:
-        return parse_variable_definition();
+        return parse_variable_definition(out_node);
 
     case TOKEN_IF:
-        return parse_if_statement();
+        return parse_if_statement(out_node);
 
     case TOKEN_WHILE:
-        return parse_while_statement();
+        return parse_while_statement(out_node);
 
     case TOKEN_RETURN:
-        return parse_return_from_function();
+        return parse_return_from_function(out_node);
 
     case TOKEN_IDENTIFIER:
+        // Pokud za identifikátorem následuje "=", jedná se o přiřazení
         if (peek_next_token().type == TOKEN_ASSIGN) {
-            return parse_assignment();
+            return parse_assignment(out_node);
         }
-        AstNode *expr_node = NULL;
-        return parse_expression(&current_token, &expr_node);
+        // Jinak jde o samostatný výraz začínající identifikátorem
+        {
+            AstNode *expression_node = NULL;
 
+            //Precedenční parser zpracuje výraz a postaví jeho AST strom
+            int res = parse_expression(&current_token, &expression_node);
+            if (res != 0) {
+                return res;
+            }
+
+            //Vytvoříme uzel obálky AST_EXPR_STMT pro příkazový strom
+            AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
+            if (!statement) {
+                ast_free(expression_node);
+                return ERR_INTERNAL;
+            }
+
+            //Zapojíme vytvořený výraz do levého podstromu příkazového uzlu
+            statement->left = expression_node;
+            //Předáme uzel příkazu ven volající funkci
+            *out_node = statement;
+            return ERR_OK;
+        }
+    
+    // Pokud řádek začíná přímo číslem, řetězcem nebo otevřenou závorkou
     case TOKEN_INT_LITERAL:
     case TOKEN_DOUBLE_LITERAL:
     case TOKEN_STRING_LITERAL:
     case TOKEN_LBRACKET:
-        return parse_expression(&current_token, &expr_node);
+        {
+            AstNode *expression_node = NULL;
+
+            //Precedenční parser zpracuje literál/výraz
+            int res = parse_expression(&current_token, &expression_node);
+            if (res != 0) {
+                return res;
+            }
+
+            //Vytvoříme uzel obálky AST_EXPR_STMT
+            AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
+            if (!statement) {
+                ast_free(expression_node);
+                return ERR_INTERNAL;
+            }
+
+            //Vložíme výraz pod uzel příkazu
+            statement->left = expression_node;
+            //Vrátíme vytvořený příkaz
+            *out_node = statement;
+            return ERR_OK;
+        }
 
     // Tyto tokeny znamenají konec bloku nebo funkce
     case TOKEN_ELSE:
     case TOKEN_EOF:
     case TOKEN_DEF:
     case TOKEN_MAIN:
+        *out_node = NULL;
         return ERR_OK;
 
     default:
@@ -394,10 +515,11 @@ static int parse_statement() {
     }
 }
 
-/**
- * zpracování definice proměnné: var|var IDENTIFIER = expression
- */
-static int parse_variable_definition() {
+//zpracování definice proměnné: var|var IDENTIFIER = expression
+static int parse_variable_definition(AstNode **out_node) {
+    bool is_var = (current_token.type == TOKEN_VAR);
+    int line = current_token.line;
+
     // Proměnná musí začínat "val" nebo "var"
     if (current_token.type != TOKEN_VAL && current_token.type != TOKEN_VAR) {
         return ERR_SYNTAX;
@@ -407,126 +529,187 @@ static int parse_variable_definition() {
     if (current_token.type != TOKEN_IDENTIFIER) {
         return ERR_SYNTAX;
     }
+    char *var_name = strdup(current_token.value);
     current_token = get_next_token();
 
-    int res = parse_variable_type();
+    DataType data_type = TYPE_NONE;
+
+    int res = parse_variable_type(&data_type);
     if (res != 0) {
+        free(var_name);
         return res;
     }
 
     if (current_token.type != TOKEN_ASSIGN) {
+        free(var_name);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    AstNode *expr_node = NULL;
-    return parse_expression(&current_token, &expr_node);
-}
-
-/**
- * Volitelný typ proměnné
- */
-static int parse_variable_type() {
-    // Kontrola ":"
-    if (current_token.type == TOKEN_COLON) {
-        current_token = get_next_token();
-        return parse_parameter_type();
+    AstNode *expression_node = NULL;
+    res = parse_expression(&current_token, &expression_node);
+    if (res != 0) {
+        free(var_name);
+        return res;
     }
 
-    // Proměnná nemá typ
+    AstNode *node;
+    if(is_var) {
+        node = ast_new(AST_VAR_DEF, line);
+    } else {
+        node = ast_new(AST_VAL_DEF, line);
+    }
+
+    if (!node) {
+        free(var_name);
+        ast_free(expression_node);
+        return ERR_INTERNAL;
+    }
+
+    node->value = var_name;
+    node->data_type = data_type;
+    node->left = expression_node;
+
+    *out_node = node;
     return ERR_OK;
 }
 
-/**
- * Kontrola datového typu
- */
-static int parse_parameter_type() {
-    if (current_token.type == TOKEN_INT || current_token.type == TOKEN_DOUBLE ||
-        current_token.type == TOKEN_STRING ||
-        current_token.type == TOKEN_UNIT) {
-
+//Volitelný typ proměnné
+static int parse_variable_type(DataType *out_type) {
+    // Kontrola ":"
+    if (current_token.type == TOKEN_COLON) {
         current_token = get_next_token();
-        return ERR_OK;
+        return parse_parameter_type(out_type);
     }
 
-    return ERR_SYNTAX; // Neplatný datový typ
+    // Proměnná nemá typ
+    *out_type = TYPE_NONE;
+    return ERR_OK;
 }
 
-/**
- * Kontrola přiřazení do proměnné: IDENTIFIER = expression
- */
-static int parse_assignment() {
+//Kontrola datového typu
+static int parse_parameter_type(DataType *out_type) {
+
+    if (current_token.type == TOKEN_INT) {
+        *out_type = TYPE_INT;
+    } else if (current_token.type == TOKEN_DOUBLE) {
+        *out_type = TYPE_DOUBLE;
+    } else if (current_token.type == TOKEN_STRING) {
+        *out_type = TYPE_STRING;
+    } else if (current_token.type == TOKEN_UNIT) {
+        *out_type = TYPE_UNIT;
+    } else {
+        return ERR_SYNTAX; // Neplatný datový typ
+    }
+
+    current_token = get_next_token();
+    return ERR_OK;
+}
+
+//Kontrola přiřazení do proměnné: IDENTIFIER = expression
+static int parse_assignment(AstNode **out_node) {
 
     if (current_token.type != TOKEN_IDENTIFIER) {
         return ERR_SYNTAX;
     }
+    char *var_name = strdup(current_token.value);
+    int line = current_token.line;
+
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_ASSIGN) {
+        free(var_name);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    AstNode *expr_node = NULL;
-    return parse_expression(&current_token, &expr_node);
+    AstNode *expression_node = NULL;
+    int res = parse_expression(&current_token, &expression_node);
+    if (res != 0) {
+        free(var_name);
+        return res;
+    }
+
+    AstNode *node = ast_new(AST_ASSIGN, line);
+    if (!node) {
+        free(var_name);
+        ast_free(expression_node);
+        return ERR_INTERNAL;
+    }
+    node->value = var_name;
+    node->left = expression_node;
+
+    *out_node = node;
+    return ERR_OK;
 }
 
-/**
- * Zpracování návratu z funkce
- */
-static int parse_return_from_function() {
+//Zpracování návratu z funkce
+static int parse_return_from_function(AstNode **out_node) {
+    int line = current_token.line;
 
     if (current_token.type != TOKEN_RETURN) {
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
+    AstNode *node = ast_new(AST_RETURN, line);
+    if (!node) {
+        return ERR_INTERNAL;
+    }
+
     // Pokud za return ihned následuje konec příkazu (EOL, středník), jde o
     // samostatný return
     if (current_token.type == TOKEN_EOL ||
         current_token.type == TOKEN_SEMICOLON) {
+        *out_node = node;
         return ERR_OK;
     }
 
     // Jinak za return následuje výraz
-    AstNode *expr_node = NULL;
-    int res = parse_expression(&current_token, &expr_node);
+    AstNode *expression_node = NULL;
+    int res = parse_expression(&current_token, &expression_node);
     if (res != 0) {
+        ast_free(node);
         return res;
     }
+
+    node->left = expression_node;
+    *out_node = node;
 
     return ERR_OK;
 }
 
-/**
- * Zpracování podmíněného příkazu: if expression then EOL <block> EOL else EOL
- * <block>
- */
-static int parse_if_statement() {
+//Zpracování podmíněného příkazu: if expression then EOL <block> EOL else EOL <block>
+static int parse_if_statement(AstNode **out_node) {
+    int line = current_token.line;
 
     if (current_token.type != TOKEN_IF) {
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    AstNode *expr_node = NULL;
-    int res = parse_expression(&current_token, &expr_node);
+    AstNode *cond_node = NULL;
+    int res = parse_expression(&current_token, &cond_node);
     if (res != 0) {
         return res;
     }
 
     if (current_token.type != TOKEN_THEN) {
+        ast_free(cond_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
+        ast_free(cond_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    res = parse_block();
+    AstNode *then_block_node = NULL;
+    res = parse_block(&then_block_node);
     if (res != 0) {
+        ast_free(cond_node);
         return res;
     }
 
@@ -536,47 +719,88 @@ static int parse_if_statement() {
     }
 
     if (current_token.type != TOKEN_ELSE) {
+        ast_free(cond_node);
+        ast_free(then_block_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
+        ast_free(cond_node);
+        ast_free(then_block_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    return parse_block();
+    AstNode *else_block_node = NULL;
+    res = parse_block(&else_block_node);
+    if (res != 0) {
+        ast_free(cond_node);
+        ast_free(then_block_node);
+        return res;
+    }
+
+    AstNode *if_node = ast_new(AST_IF, line);
+    if (!if_node) {
+        ast_free(cond_node);
+        ast_free(then_block_node);
+        ast_free(else_block_node);
+        return ERR_INTERNAL;
+    }
+
+    if_node->left = cond_node;
+    if_node->right = then_block_node;
+    if_node->third = else_block_node;
+
+    *out_node = if_node;
+    return ERR_OK;
 }
 
-/**
- * Zpracování cyklusu: while expression do EOL <block>
- */
-static int parse_while_statement() {
+//Zpracování cyklu: while expression do EOL <block>
+static int parse_while_statement(AstNode **out_node) {
+    int line = current_token.line;
 
     if (current_token.type != TOKEN_WHILE) {
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    AstNode *expr_node = NULL;
-    int res = parse_expression(&current_token, &expr_node);
+    AstNode *cond_node = NULL;
+    int res = parse_expression(&current_token, &cond_node);
     if (res != 0) {
         return res;
     }
 
     if (current_token.type != TOKEN_DO) {
+        ast_free(cond_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
     if (current_token.type != TOKEN_EOL) {
+        ast_free(cond_node);
         return ERR_SYNTAX;
     }
     current_token = get_next_token();
 
-    res = parse_block();
+    AstNode *body_block_node = NULL;
+    res = parse_block(&body_block_node);
     if (res != 0) {
+        ast_free(cond_node);
         return res;
     }
+
+    AstNode *while_node = ast_new(AST_WHILE, line);
+    if (!while_node) {
+        ast_free(cond_node);
+        ast_free(body_block_node);
+        return ERR_INTERNAL;
+    }
+
+    while_node->left = cond_node;
+    while_node->right = body_block_node;
+
+    *out_node = while_node;
+
     return ERR_OK;
 }
