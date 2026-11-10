@@ -10,10 +10,9 @@
  * @brief Struktura zásobníku rozsahů platnosti (tabulek symbolů)
  */
 typedef struct {
-    TTable **tables; /**< Pole tabulek, poslední je aktuální rozsah (tedy
-                        nejvnitřnější) */
-    int count;    /**< Počet aktuálně uložených rozsahů (tabulek) v zásobníku*/
-    int capacity; /**< Velikost pole tables */
+    TTable **tables; /**< Pole tabulek, poslední je aktuální rozsah (tedy nejvnitřnější) */
+    int count;       /**< Počet aktuálně uložených rozsahů (tabulek) v zásobníku*/
+    int capacity;    /**< Velikost pole tables */
 } ScopeStack;
 
 /**
@@ -32,8 +31,7 @@ typedef struct {
     char *name;            /**< Název funkce */
     DataType return_type;  /**< Návratový typ funkce */
     int param_count;       /**< Počet parametrů funkce */
-    DataType *param_types; /**< Pole s datovými typy parametrů, NULL pokud
-                              param_count = 0*/
+    DataType *param_types; /**< Pole s datovými typy parametrů, NULL pokud param_count = 0*/
 } BuiltInInfo;
 
 // pole obsahující vestavěné funkce a informace o nich
@@ -52,8 +50,7 @@ static BuiltInInfo built_in_functions[] = {
 };
 
 /**
- * @brief Funkce, která slouží k najití vestavěné funkce (ty budou
- * inicializované v poli)
+ * @brief Funkce, která slouží k najití vestavěné funkce (ty budou inicializované v poli)
  *
  * @param name Název funkce
  * @return Ukazatel na funkci v případě úspěchu, v případě neúspěchu NULL
@@ -84,9 +81,8 @@ static BuiltInInfo *find_builtin(char *name) {
  */
 static ErrorCode check_type_assignment(DataType target, DataType source) {
     // Neplatné typy
-    if (target == TYPE_NONE || target == TYPE_UNDEFINED ||
-        source == TYPE_NONE || source == TYPE_UNDEFINED || target == TYPE_ANY ||
-        source == TYPE_ANY) {
+    if (target == TYPE_NONE || target == TYPE_UNDEFINED || source == TYPE_NONE || source == TYPE_UNDEFINED ||
+        target == TYPE_ANY || source == TYPE_ANY) {
         return ERR_SEM_TYPE;
     }
 
@@ -110,18 +106,15 @@ static ErrorCode check_type_assignment(DataType target, DataType source) {
  * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě
  * neplatné operace
  */
-static DataType math_operation_output(DataType first, DataType second,
-                                      AstOp operation) {
+static DataType math_operation_output(DataType first, DataType second, AstOp operation) {
 
     // Operace + pro string
-    if (operation == OP_ADD &&
-        (first == TYPE_STRING && second == TYPE_STRING)) {
+    if (operation == OP_ADD && (first == TYPE_STRING && second == TYPE_STRING)) {
         return TYPE_STRING;
     }
 
     // Všechny binární arit. operace pro int a double
-    if (operation == OP_ADD || operation == OP_SUB || operation == OP_MUL ||
-        operation == OP_DIV) {
+    if (operation == OP_ADD || operation == OP_SUB || operation == OP_MUL || operation == OP_DIV) {
 
         // int a int
         if (first == TYPE_INT && second == TYPE_INT) {
@@ -134,8 +127,7 @@ static DataType math_operation_output(DataType first, DataType second,
         }
 
         // int a double
-        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
-            (first == TYPE_DOUBLE && second == TYPE_INT)) {
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) || (first == TYPE_DOUBLE && second == TYPE_INT)) {
             return TYPE_DOUBLE;
         }
 
@@ -146,24 +138,21 @@ static DataType math_operation_output(DataType first, DataType second,
 }
 
 /**
- * @brief Rozhoduje zda je porovnání dvou proměnných relačním operátorem v
- * pořádku
+ * @brief Rozhoduje zda je porovnání dvou proměnných relačním operátorem v pořádku
  *
  * @param first První proměnná
  * @param second Druhá proměnná
  * @param operation Relační binární operace
  * @return kód podle úspěchu/neúspěchu
  */
-static ErrorCode check_relation_operation(DataType first, DataType second,
-                                          AstOp operation) {
-    if (first == TYPE_NONE || first == TYPE_UNDEFINED || second == TYPE_NONE ||
-        second == TYPE_UNDEFINED || first == TYPE_ANY || second == TYPE_ANY) {
+static ErrorCode check_relation_operation(DataType first, DataType second, AstOp operation) {
+    if (first == TYPE_NONE || first == TYPE_UNDEFINED || second == TYPE_NONE || second == TYPE_UNDEFINED ||
+        first == TYPE_ANY || second == TYPE_ANY) {
         return ERR_SEM_TYPE;
     }
 
     // Operace <, <=, >, >=
-    if (operation == OP_LT || operation == OP_LTE || operation == OP_GT ||
-        operation == OP_GTE) {
+    if (operation == OP_LT || operation == OP_LTE || operation == OP_GT || operation == OP_GTE) {
 
         // int a int
         if (first == TYPE_INT && second == TYPE_INT) {
@@ -176,8 +165,7 @@ static ErrorCode check_relation_operation(DataType first, DataType second,
         }
 
         // int a double
-        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
-            (first == TYPE_DOUBLE && second == TYPE_INT)) {
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) || (first == TYPE_DOUBLE && second == TYPE_INT)) {
             return ERR_OK;
         }
 
@@ -195,8 +183,7 @@ static ErrorCode check_relation_operation(DataType first, DataType second,
             return ERR_OK;
         }
 
-        if ((first == TYPE_INT && second == TYPE_DOUBLE) ||
-            (first == TYPE_DOUBLE && second == TYPE_INT)) {
+        if ((first == TYPE_INT && second == TYPE_DOUBLE) || (first == TYPE_DOUBLE && second == TYPE_INT)) {
             return ERR_OK;
         }
 
@@ -211,8 +198,7 @@ static ErrorCode check_relation_operation(DataType first, DataType second,
  *
  * @param operand Zadaný operand
  * @param operation Zadaná unární operace
- * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě
- * neplatné operace
+ * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě neplatné operace
  */
 static DataType unary_operation_output(DataType operand, AstOp operation) {
     if (operation == OP_UMINUS) {
@@ -289,8 +275,7 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
         }
     }
 
-    TB_result result = insert_function(
-        table, function->value, function->data_type, param_count, param_types);
+    TB_result result = insert_function(table, function->value, function->data_type, param_count, param_types);
 
     // tabulka symbolů si vytváří vlastní kopii, takže naše pole uvolníme
     free(param_types);
@@ -314,8 +299,7 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
     // počet nalezených main funkcí, zatím je 0
     int main_count = 0;
 
-    for (AstNode *function = program->left; function != NULL;
-         function = function->next) {
+    for (AstNode *function = program->left; function != NULL; function = function->next) {
 
         ErrorCode err = register_function(table, function);
         if (err != ERR_OK) {
@@ -333,8 +317,7 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
 
             // návratový typ musí být unit nebo neuvedený (při prvním průchodu
             // nemusíme vědět návratový typ!)
-            if (function->data_type != TYPE_NONE &&
-                function->data_type != TYPE_UNIT) {
+            if (function->data_type != TYPE_NONE && function->data_type != TYPE_UNIT) {
                 return ERR_SEM_TYPE;
             }
         }
@@ -373,8 +356,7 @@ static ErrorCode scope_push(ScopeStack *stack) {
             new_capacity = stack->capacity * 2;
         }
 
-        TTable **new_tables =
-            realloc(stack->tables, new_capacity * sizeof(TTable *));
+        TTable **new_tables = realloc(stack->tables, new_capacity * sizeof(TTable *));
 
         if (new_tables == NULL) {
             return ERR_INTERNAL;
@@ -440,10 +422,9 @@ static void scope_destroy(ScopeStack *stack) {
  * @param is_mutable Rozhoduje, zda lze proměnnou měnit v průběhu
  * @return Odpovídající chybový kód
  */
-static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type,
-                               bool is_mutable) {
-    if (stack == NULL || stack->count == 0 || key == NULL || type == TYPE_ANY ||
-        type == TYPE_NONE || type == TYPE_UNDEFINED) {
+static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool is_mutable) {
+    if (stack == NULL || stack->count == 0 || key == NULL || type == TYPE_ANY || type == TYPE_NONE ||
+        type == TYPE_UNDEFINED) {
         return ERR_INTERNAL;
     }
 
@@ -480,16 +461,13 @@ static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
 }
 
 /**
- * @brief Vloží uzel určený pro implicitní konverzi z int na double před uzel,
- * který reprezentuje int (obalí ho)
+ * @brief Vloží uzel určený pro implicitní konverzi z int na double před uzel, který reprezentuje int (obalí ho)
  *
- * @param int_node Adresa ukazatele na uzel, který bude implicitně konvertován
- * (MUSÍ MÍT TYPE_INT)
+ * @param int_node Adresa ukazatele na uzel, který bude implicitně konvertován (MUSÍ MÍT TYPE_INT)
  * @return Odpovídající chybový kód
  */
 static ErrorCode wrap_int2double(AstNode **int_node) {
-    if (int_node == NULL || *int_node == NULL ||
-        (*int_node)->data_type != TYPE_INT) {
+    if (int_node == NULL || *int_node == NULL || (*int_node)->data_type != TYPE_INT) {
         return ERR_INTERNAL;
     }
 
@@ -515,15 +493,14 @@ static ErrorCode wrap_int2double(AstNode **int_node) {
 }
 
 /**
- * @brief Určí, zda je zadaná operace relační (pomocná funkce pro analyze_expr
- * při analýze binární operace)
+ * @brief Určí, zda je zadaná operace relační (pomocná funkce pro analyze_expr při analýze binární operace)
  *
  * @param operation Operace
  * @return True pokud jde o relační operaci, jinak false
  */
 static bool is_relation_op(AstOp operation) {
-    return operation == OP_LT || operation == OP_LTE || operation == OP_GT ||
-           operation == OP_GTE || operation == OP_EQ || operation == OP_NEQ;
+    return operation == OP_LT || operation == OP_LTE || operation == OP_GT || operation == OP_GTE ||
+           operation == OP_EQ || operation == OP_NEQ;
 }
 
 // prototyp funkce výše, protože ho potřebují i pomocné funkce, které budou
@@ -531,18 +508,15 @@ static bool is_relation_op(AstOp operation) {
 static ErrorCode analyze_expr(SemContext *context, AstNode **expr);
 
 /**
- * @brief Pomocná funkce, zanalyzuje argumenty zavolané funkce a jejich
- * správnost
+ * @brief Pomocná funkce, zanalyzuje argumenty zavolané funkce a jejich správnost
  *
  * @param context Kontext sémantické analýzy
- * @param call AST uzel volání funkce (argumenty jsou v left, další přes next u
- * daného argumentu)
+ * @param call AST uzel volání funkce (argumenty jsou v left, další přes next u daného argumentu)
  * @param param_count Očekávaný počet parametrů
  * @param param_types Očekávané typy parametrů
  * @return Odpovídající chybový kód
  */
-static ErrorCode analyze_call_args(SemContext *context, AstNode *call,
-                                   int param_count, DataType *param_types) {
+static ErrorCode analyze_call_args(SemContext *context, AstNode *call, int param_count, DataType *param_types) {
     // zanalyzujeme každý argument volané funkce
     int arg_count = 0;
     for (AstNode **arg = &call->left; *arg != NULL; arg = &(*arg)->next) {
@@ -710,8 +684,7 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
             return err;
         }
 
-        DataType result =
-            unary_operation_output(node->left->data_type, node->op);
+        DataType result = unary_operation_output(node->left->data_type, node->op);
         if (result == TYPE_UNDEFINED) {
             return ERR_SEM_TYPE;
         }
@@ -753,8 +726,7 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
             node->data_type = TYPE_BOOL;
         } else {
             // aritmetická operace
-            DataType result =
-                math_operation_output(left_type, right_type, node->op);
+            DataType result = math_operation_output(left_type, right_type, node->op);
             if (result == TYPE_UNDEFINED) {
                 return ERR_SEM_TYPE;
             }
@@ -777,5 +749,124 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
         return analyze_call(context, node);
     }
 
+    return ERR_INTERNAL;
+}
+
+/**
+ * @brief Pomocná funkce pro analyze_statement, kontroluje přiřazení a v případě potřeby provede implicitní konverzi z
+ * int na double
+ *
+ * @param expr Adresa ukazatele na již zkontrolovaný výraz
+ * @param target Cílový datový typ
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode check_and_convert(AstNode **expr, DataType target) {
+    // lokální alias pro zdrojovou proměnnou pro jednodušší zápis
+    DataType source = (*expr)->data_type;
+
+    if (source == TYPE_BOOL || source == TYPE_UNDEFINED || source == TYPE_NONE) {
+        return ERR_SEM_TYPE;
+    }
+
+    // kontrola přiřazení
+    ErrorCode err = check_type_assignment(target, source);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    if (target == TYPE_DOUBLE && source == TYPE_INT) {
+        return wrap_int2double(expr);
+    }
+
+    return ERR_OK;
+}
+
+/**
+ * @brief Zanalyzuje příkaz, určí jeho správnost
+ *
+ * @param context Kontext sémantické analýzy
+ * @param stmt AST uzel příkazu
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
+    if (context == NULL || stmt == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // deklarace proměnné val i var (liší se v is_mutable)
+    if (stmt->type == AST_VAL_DEF || stmt->type == AST_VAR_DEF) {
+        // zanalyzujeme inicializaci
+        ErrorCode err = analyze_expr(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        if (stmt->data_type == TYPE_NONE) {
+            // datovy typ není uveden, odvodíme ho z inicializace
+            if (stmt->left->data_type == TYPE_BOOL || stmt->left->data_type == TYPE_NONE ||
+                stmt->left->data_type == TYPE_UNDEFINED) {
+                return ERR_SEM_TYPE;
+            }
+
+            stmt->data_type = stmt->left->data_type;
+        } else {
+            // typ je uveden, inicializace musí být platná
+            err = check_and_convert(&stmt->left, stmt->data_type);
+            if (err != ERR_OK) {
+                return err;
+            }
+        }
+
+        // uložíme deklarovanou proměnnou do tabulky symbolů
+        return scope_declare(&context->scopes, stmt->value, stmt->data_type, stmt->type == AST_VAR_DEF);
+    }
+
+    // přiřazení do již deklarované proměnné
+    if (stmt->type == AST_ASSIGN) {
+        // proměnná, do které si uložíme data
+        TData variable;
+
+        // vyhledáme proměnnou
+        ErrorCode err = scope_lookup(&context->scopes, stmt->value, &variable);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // pokud proměnná není mutable, jedná se o chybu
+        if (!variable.is_mutable) {
+            return ERR_SEM_IMMUTABLE;
+        }
+
+        err = analyze_expr(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        err = check_and_convert(&stmt->left, variable.type);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        stmt->data_type = variable.type;
+        return ERR_OK;
+    }
+
+    // zpracování samostatného výrazu
+    if (stmt->type == AST_EXPR_STMT) {
+        ErrorCode err = analyze_expr(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // samostatný výraz nelze nikam uložit ani použít
+        if (stmt->left->data_type == TYPE_BOOL || stmt->left->data_type == TYPE_NONE ||
+            stmt->left->data_type == TYPE_UNDEFINED) {
+            return ERR_SEM_TYPE;
+        }
+
+        return ERR_OK;
+    }
+
+    // pravděpodobně přibydou další příkazy
     return ERR_INTERNAL;
 }
