@@ -1,0 +1,11 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val y = 10
+    
+    if 15 > y then
+        print("True")
+        print("\n")
+    else 
+        print("False")
+        print("\n")

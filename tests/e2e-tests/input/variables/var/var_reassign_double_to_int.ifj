@@ -1,0 +1,7 @@
+import ifj26.*
+
+@main def main(): Unit =
+    var x: Double = 10.5
+    x = 15
+    print(toStr(x))
+    print("\n")

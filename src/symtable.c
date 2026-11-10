@@ -10,10 +10,18 @@
  * TODO: časem udělat jinou hash funkci
  *****************************************************************************/
 
-// Zvýší počet symbolů v tabulce o 1
+/**
+ * @brief Zvýší počet symbolů v tabulce o 1
+ *
+ * @param table Tabulka symbolů
+ */
 static void inc_data_count(TTable *table) { table->data_count++; }
 
-// Sníží počet symbolů v tabulce o 1
+/**
+ * @brief Sníží počet symbolů v tabulce o 1
+ *
+ * @param table Tabulka symbolů
+ */
 static void dec_data_count(TTable *table) { table->data_count--; }
 
 TTable *table_ctor(int capacity) {
@@ -119,8 +127,87 @@ int search_symbol(TTable *table, char *key) {
     return TABLE_ERR_NOT_FOUND;
 }
 
-// pomocná funkce pro insert_variable a insert_function, která otestuje platnost
-// vložení
+/**
+ * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
+ *
+ * @param table Tabulka jejíž velikost se bude zvětšovat
+ * @param new_capacity Nová kapacita tabulky (musí být větší než současná)
+ * @return Ukazatel na novou tabulku s přehashovanými symboly, NULL v případě
+ * neúspěchu
+ */
+static TTable *modify_table_size(TTable *table, int new_capacity) {
+    // kontrola zda pracujeme s platnou tabulkou
+    if (table == NULL) {
+        return NULL;
+    }
+
+    // kontrola zda je nová kapacita tabulky platná
+    if (new_capacity <= table->capacity) {
+        return NULL;
+    }
+
+    // alokace nové, větší tabulky
+    TTable *new_table;
+    new_table = table_ctor(new_capacity);
+    // kontrola zda se podařila alokovat nová, větší tabulka
+    if (new_table == NULL) {
+        // jinak vracíme původní tabulku
+        return NULL;
+    }
+    // pokud se zdařila alokace nové tabulky, jdeme re-hashovat jednotlivé
+    // symboly a vložit je do nové tabulky
+    for (int index = 0; index < table->capacity; index++) {
+        if (table->data[index].state == TAKEN) {
+            // uložíme se aktuální klíč
+            char *key = table->data[index].key;
+            // spočítáme jeho nový hash
+            unsigned int new_index =
+                murmur3_32((const uint8_t *)key, strlen(key), 0) % new_capacity;
+
+            // pokud je daný index již obsazený, hledáme jiný podle pravidla
+            // implicitního zřetězení
+            while (new_table->data[new_index].state != FREE) {
+                new_index = (new_index + 1) % new_capacity;
+            }
+            // napojíme ukazatele na uložené hodnoty
+            new_table->data[new_index].key = key;
+            new_table->data[new_index].type = table->data[index].type;
+            new_table->data[new_index].is_mutable =
+                table->data[index].is_mutable;
+            new_table->data[new_index].state = TAKEN;
+            new_table->data[new_index].is_function =
+                table->data[index].is_function;
+            new_table->data[new_index].param_count =
+                table->data[index].param_count;
+            new_table->data[new_index].param_types =
+                table->data[index].param_types;
+            inc_data_count(new_table);
+
+            // odpojíme původní položky aby je destruktor neuvolňoval
+            table->data[index].key = NULL;
+            table->data[index].type = TYPE_NONE;
+            table->data[index].is_mutable = false;
+            table->data[index].state = FREE;
+            table->data[index].is_function = false;
+            table->data[index].param_count = 0;
+            table->data[index].param_types = NULL;
+        }
+    }
+    // jakmile jsme přehashovali a přesunuli symboly do nové tabulky, můžeme
+    // původní tabulku smazat
+    table_dtor(&table);
+    // vrátíme ukazatel na novou tabulku
+    return new_table;
+}
+
+/**
+ * @brief Pomocná funkce pro insert_variable a insert_function, která otestuje
+ * platnost vložení
+ *
+ * @param table_addr Adresa ukazatele na tabulku
+ * @param key Název proměnné/funkce
+ * @return Chybový kód v případě neúspěchu, index v tabulce v případě úspěchu
+ */
 static int insert_check(TTable **table_addr, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table_addr == NULL || *table_addr == NULL || key == NULL) {
@@ -321,72 +408,7 @@ TData get_data(TTable *table, char *key, bool *was_successful) {
         return fail;
     }
     // pokud se symbol v tabulce nachází, bylo nalezení dat úspěšné a tedy
-    // vrátíme ukazatel na tuto položku
+    // vrátíme kopii struktury
     *was_successful = true;
     return table->data[index];
-}
-
-TTable *modify_table_size(TTable *table, int new_capacity) {
-    // kontrola zda pracujeme s platnou tabulkou
-    if (table == NULL) {
-        return NULL;
-    }
-
-    // kontrola zda je nová kapacita tabulky platná
-    if (new_capacity <= table->capacity) {
-        return NULL;
-    }
-
-    // alokace nové, větší tabulky
-    TTable *new_table;
-    new_table = table_ctor(new_capacity);
-    // kontrola zda se podařila alokovat nová, větší tabulka
-    if (new_table == NULL) {
-        // jinak vracíme původní tabulku
-        return NULL;
-    }
-    // pokud se zdařila alokace nové tabulky, jdeme re-hashovat jednotlivé
-    // symboly a vložit je do nové tabulky
-    for (int index = 0; index < table->capacity; index++) {
-        if (table->data[index].state == TAKEN) {
-            // uložíme se aktuální klíč
-            char *key = table->data[index].key;
-            // spočítáme jeho nový hash
-            unsigned int new_index =
-                murmur3_32((const uint8_t *)key, strlen(key), 0) % new_capacity;
-
-            // pokud je daný index již obsazený, hledáme jiný podle pravidla
-            // implicitního zřetězení
-            while (new_table->data[new_index].state != FREE) {
-                new_index = (new_index + 1) % new_capacity;
-            }
-            // napojíme ukazatele na uložené hodnoty
-            new_table->data[new_index].key = key;
-            new_table->data[new_index].type = table->data[index].type;
-            new_table->data[new_index].is_mutable =
-                table->data[index].is_mutable;
-            new_table->data[new_index].state = TAKEN;
-            new_table->data[new_index].is_function =
-                table->data[index].is_function;
-            new_table->data[new_index].param_count =
-                table->data[index].param_count;
-            new_table->data[new_index].param_types =
-                table->data[index].param_types;
-            inc_data_count(new_table);
-
-            // odpojíme původní položky aby je destruktor neuvolňoval
-            table->data[index].key = NULL;
-            table->data[index].type = TYPE_NONE;
-            table->data[index].is_mutable = false;
-            table->data[index].state = FREE;
-            table->data[index].is_function = false;
-            table->data[index].param_count = 0;
-            table->data[index].param_types = NULL;
-        }
-    }
-    // jakmile jsme přehashovali a přesunuli symboly do nové tabulky, můžeme
-    // původní tabulku smazat
-    table_dtor(&table);
-    // vrátíme ukazatel na novou tabulku
-    return new_table;
 }

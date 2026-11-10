@@ -1,0 +1,10 @@
+import ifj26.*
+
+def vypocet(x: Int): Unit =
+    val y = x + 5
+    return y
+
+@main def main(): Unit =
+    val vysledek = vypocet(10)
+    print(vysledek)
+    print("\n")

@@ -1,0 +1,20 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val x = 15
+    val y = 10
+    
+    if x == y then
+        if x == 10 then 
+            print("TT")
+            print("\n")
+        else
+            print("TF")
+            print("\n")
+    else 
+        if y == 10 then 
+            print("FT")
+            print("\n")
+        else
+            print("FF")
+            print("\n")
