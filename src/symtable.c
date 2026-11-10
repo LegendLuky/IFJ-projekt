@@ -93,15 +93,7 @@ void table_dtor(TTable **table_addr) {
     (*table_addr) = NULL;
 }
 
-/**
- * @brief Zjistí, zda se daný symbol nachází v tabulce
- *
- * @param table Tabulka, ve které se vyhledá výskyt symbolu
- * @param key Klíč pro hledaný symbol
- * @return Vrátí index symbolu v tabulce podle jeho klíče, případně error kód
- * podle definice v TB_result pro konkrétní chybu
- */
-static int search_symbol(TTable *table, char *key) {
+int search_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL || key == NULL) {
         return TABLE_ERR_INVALID_ARG;

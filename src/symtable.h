@@ -73,6 +73,16 @@ TTable *table_ctor(int capacity);
 void table_dtor(TTable **table_addr);
 
 /**
+ * @brief Zjistí, zda se daný symbol nachází v tabulce
+ *
+ * @param table Tabulka, ve které se vyhledá výskyt symbolu
+ * @param key Klíč pro hledaný symbol
+ * @return Vrátí index symbolu v tabulce podle jeho klíče, případně error kód
+ * podle definice v TB_result pro konkrétní chybu
+ */
+int search_symbol(TTable *table, char *key);
+
+/**
  * @brief Vloží symbol (proměnnou) do tabulky společně s jejími informacemi
  *
  * @param table_addr Adresa tabulky, do které se vloží proměnná
