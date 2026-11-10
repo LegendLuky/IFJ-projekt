@@ -129,14 +129,4 @@ TB_result delete_symbol(TTable *table, char *key);
  */
 TData get_data(TTable *table, char *key, bool *was_successful);
 
-/**
- * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
- *
- * @param table Tabulka jejíž velikost se bude zvětšovat
- * @param newCapacity Nová kapacita tabulky (musí být větší než současná)
- * @return Ukazatel na novou tabulku s přehashovanými symboly, NULL v případě
- * neúspěchu
- */
-TTable *modify_table_size(TTable *table, int newCapacity);
-
 #endif
