@@ -85,7 +85,15 @@ void table_dtor(TTable **table_addr) {
     (*table_addr) = NULL;
 }
 
-int search_symbol(TTable *table, char *key) {
+/**
+ * @brief Zjistí, zda se daný symbol nachází v tabulce
+ *
+ * @param table Tabulka, ve které se vyhledá výskyt symbolu
+ * @param key Klíč pro hledaný symbol
+ * @return Vrátí index symbolu v tabulce podle jeho klíče, případně error kód
+ * podle definice v TB_result pro konkrétní chybu
+ */
+static int search_symbol(TTable *table, char *key) {
     // kontrola, zda pracujeme s platnou tabulkou
     if (table == NULL || key == NULL) {
         return TABLE_ERR_INVALID_ARG;
@@ -326,7 +334,15 @@ TData get_data(TTable *table, char *key, bool *was_successful) {
     return table->data[index];
 }
 
-TTable *modify_table_size(TTable *table, int new_capacity) {
+/**
+ * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
+ *
+ * @param table Tabulka jejíž velikost se bude zvětšovat
+ * @param newCapacity Nová kapacita tabulky (musí být větší než současná)
+ * @return Ukazatel na novou tabulku s přehashovanými symboly, NULL v případě
+ * neúspěchu
+ */
+static TTable *modify_table_size(TTable *table, int new_capacity) {
     // kontrola zda pracujeme s platnou tabulkou
     if (table == NULL) {
         return NULL;

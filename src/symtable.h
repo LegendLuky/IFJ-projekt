@@ -73,16 +73,6 @@ TTable *table_ctor(int capacity);
 void table_dtor(TTable **table_addr);
 
 /**
- * @brief Zjistí, zda se daný symbol nachází v tabulce
- *
- * @param table Tabulka, ve které se vyhledá výskyt symbolu
- * @param key Klíč pro hledaný symbol
- * @return Vrátí index symbolu v tabulce podle jeho klíče, případně error kód
- * podle definice v TB_result pro konkrétní chybu
- */
-int search_symbol(TTable *table, char *key);
-
-/**
  * @brief Vloží symbol (proměnnou) do tabulky společně s jejími informacemi
  *
  * @param table_addr Adresa tabulky, do které se vloží proměnná
@@ -128,15 +118,5 @@ TB_result delete_symbol(TTable *table, char *key);
  * s prázdnými hodnotami ve stavu FREE
  */
 TData get_data(TTable *table, char *key, bool *was_successful);
-
-/**
- * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
- *
- * @param table Tabulka jejíž velikost se bude zvětšovat
- * @param newCapacity Nová kapacita tabulky (musí být větší než současná)
- * @return Ukazatel na novou tabulku s přehashovanými symboly, NULL v případě
- * neúspěchu
- */
-TTable *modify_table_size(TTable *table, int newCapacity);
 
 #endif
