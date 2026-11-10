@@ -40,6 +40,9 @@ typedef enum {
     TOKEN_COMMA,     // ,
     TOKEN_EOL,       // Konec řádku
 
+    TOKEN_INDENT, // odsazení
+    TOKEN_DEDENT, // zpětné odsazení
+
     // Aritmetické operátory
     TOKEN_ADD, // +
     TOKEN_SUB, // -
