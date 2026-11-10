@@ -1,0 +1,6 @@
+import ifj26.*
+
+@main def main(): Unit =
+    var 123x: Int = 10
+    print(x)
+    print("\n")

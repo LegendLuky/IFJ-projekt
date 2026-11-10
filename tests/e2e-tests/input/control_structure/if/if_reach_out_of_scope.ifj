@@ -1,0 +1,13 @@
+import ifj26.*
+
+@main def main(): Unit =
+    var x = 10
+    var y = 10
+    
+    if x == y then
+        x = 15 
+    else 
+        y = 15
+
+    print(x)
+    print("\n")

@@ -1,0 +1,12 @@
+import ifj26.*
+
+@main def main(): Unit =
+    val x = "a"
+    val y = "b"
+    
+    if x >= y then
+        print("True")
+        print("\n")
+    else 
+        print("False")
+        print("\n")

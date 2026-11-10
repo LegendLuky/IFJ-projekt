@@ -1,0 +1,5 @@
+
+@main def main(): Unit =
+    val x: Int = 10
+    print(x)
+    print("\n")
