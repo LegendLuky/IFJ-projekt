@@ -2,6 +2,7 @@
 #define PARSER_H
 
 #include "token.h"
+#include "ast.h"
 
 /**
  * @brief Spustí syntaktickou analýzu programu a vygeneruje AST strom.

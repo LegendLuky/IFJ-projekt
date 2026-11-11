@@ -56,3 +56,5 @@ dkms.conf
 *.dwo
 
 .vscode/c_cpp_properties.json
+
+test_parser

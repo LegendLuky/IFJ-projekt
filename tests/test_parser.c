@@ -47,82 +47,152 @@ void ast_print(AstNode *node, int indent) {
 
 // Mock scanneru pro automatické testy parseru
 static Token test_tokens[] = {
-    // Prolog
-    {.type = TOKEN_IMPORT, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "ifj26"},
-    {.type = TOKEN_DOT, .value = NULL},
-    {.type = TOKEN_MUL, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // 1. Prolog: import ifj26.* EOL
+    {.type = TOKEN_IMPORT, .value = NULL, .line = 1},
+    {.type = TOKEN_IDENTIFIER, .value = "ifj26", .line = 1},
+    {.type = TOKEN_DOT, .value = NULL, .line = 1},
+    {.type = TOKEN_MUL, .value = NULL, .line = 1},
+    {.type = TOKEN_EOL, .value = NULL, .line = 1},
 
-    // Funkce: def test_expressions() =
-    {.type = TOKEN_DEF, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "test_expressions"},
-    {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // 2. Funkce: def add(a: Int, b: Int): Int = EOL
+    {.type = TOKEN_DEF, .value = NULL, .line = 3},
+    {.type = TOKEN_IDENTIFIER, .value = "add", .line = 3},
+    {.type = TOKEN_LBRACKET, .value = NULL, .line = 3},
+    {.type = TOKEN_IDENTIFIER, .value = "a", .line = 3},
+    {.type = TOKEN_COLON, .value = NULL, .line = 3},
+    {.type = TOKEN_INT, .value = NULL, .line = 3},
+    {.type = TOKEN_COMMA, .value = NULL, .line = 3},
+    {.type = TOKEN_IDENTIFIER, .value = "b", .line = 3},
+    {.type = TOKEN_COLON, .value = NULL, .line = 3},
+    {.type = TOKEN_INT, .value = NULL, .line = 3},
+    {.type = TOKEN_RBRACKET, .value = NULL, .line = 3},
+    {.type = TOKEN_COLON, .value = NULL, .line = 3},
+    {.type = TOKEN_INT, .value = NULL, .line = 3},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 3},
+    {.type = TOKEN_EOL, .value = NULL, .line = 3},
 
-    // 1. Test priority: a + b * c
-    {.type = TOKEN_VAL, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "res1"},
-    {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "a"},
-    {.type = TOKEN_ADD, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "b"},
-    {.type = TOKEN_MUL, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "c"},
-    {.type = TOKEN_EOL, .value = NULL},
+    // Tělo funkce add (INDENT ... EOL DEDENT)
+    {.type = TOKEN_INDENT, .value = NULL, .line = 4},
+    {.type = TOKEN_RETURN, .value = NULL, .line = 4},
+    {.type = TOKEN_IDENTIFIER, .value = "a", .line = 4},
+    {.type = TOKEN_ADD, .value = NULL, .line = 4},
+    {.type = TOKEN_IDENTIFIER, .value = "b", .line = 4},
+    {.type = TOKEN_EOL, .value = NULL, .line = 4},
+    {.type = TOKEN_DEDENT, .value = NULL, .line = 5},
 
-    // 2. Test závorek: (a + b) * (c - d)
-    {.type = TOKEN_VAL, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "res2"},
-    {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "a"},
-    {.type = TOKEN_ADD, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "b"},
-    {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_MUL, .value = NULL},
-    {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "c"},
-    {.type = TOKEN_SUB, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "d"},
-    {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // 3. Hlavní funkce: @main def run(): Unit = EOL
+    {.type = TOKEN_MAIN, .value = NULL, .line = 6},
+    {.type = TOKEN_DEF, .value = NULL, .line = 6},
+    {.type = TOKEN_IDENTIFIER, .value = "run", .line = 6},
+    {.type = TOKEN_LBRACKET, .value = NULL, .line = 6},
+    {.type = TOKEN_RBRACKET, .value = NULL, .line = 6},
+    {.type = TOKEN_COLON, .value = NULL, .line = 6},
+    {.type = TOKEN_UNIT, .value = NULL, .line = 6},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 6},
+    {.type = TOKEN_EOL, .value = NULL, .line = 6},
 
-    // 3. Test zanořených závorek: ((a + 1) / 2)
-    {.type = TOKEN_VAL, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "res3"},
-    {.type = TOKEN_ASSIGN, .value = NULL},
-    {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_LBRACKET, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "a"},
-    {.type = TOKEN_ADD, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "1"},
-    {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_DIV, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "2"},
-    {.type = TOKEN_RBRACKET, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // Tělo hlavního bloku (INDENT)
+    {.type = TOKEN_INDENT, .value = NULL, .line = 7},
 
-    // 4. Test relace ve while: while x + 1 < y * 2 do ...
-    {.type = TOKEN_WHILE, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "x"},
-    {.type = TOKEN_ADD, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "1"},
-    {.type = TOKEN_LT, .value = NULL},
-    {.type = TOKEN_IDENTIFIER, .value = "y"},
-    {.type = TOKEN_MUL, .value = NULL},
-    {.type = TOKEN_INT_LITERAL, .value = "2"},
-    {.type = TOKEN_DO, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // val x: Int = 10 EOL
+    {.type = TOKEN_VAL, .value = NULL, .line = 7},
+    {.type = TOKEN_IDENTIFIER, .value = "x", .line = 7},
+    {.type = TOKEN_COLON, .value = NULL, .line = 7},
+    {.type = TOKEN_INT, .value = NULL, .line = 7},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 7},
+    {.type = TOKEN_INT_LITERAL, .value = "10", .line = 7},
+    {.type = TOKEN_EOL, .value = NULL, .line = 7},
 
-    {.type = TOKEN_RETURN, .value = NULL},
-    {.type = TOKEN_EOL, .value = NULL},
+    // val a = foo()
+    {.type = TOKEN_VAL, .value = NULL, .line = 7},
+    {.type = TOKEN_IDENTIFIER, .value = "a", .line = 7},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 7},
+    {.type = TOKEN_IDENTIFIER, .value = "foo", .line = 7},
+    {.type = TOKEN_LBRACKET, .value = NULL, .line = 7},
+    {.type = TOKEN_RBRACKET, .value = NULL, .line = 7},
+    {.type = TOKEN_EOL, .value = NULL, .line = 7},
+
+    // foo(a, b)
+    {.type = TOKEN_IDENTIFIER, .value = "foo", .line = 7},
+    {.type = TOKEN_LBRACKET, .value = NULL, .line = 7},
+    {.type = TOKEN_IDENTIFIER, .value = "a", .line = 7},
+    {.type = TOKEN_COMMA, .value = "a", .line = 7},
+    {.type = TOKEN_IDENTIFIER, .value = "b", .line = 7},
+    {.type = TOKEN_RBRACKET, .value = NULL, .line = 7},
+    {.type = TOKEN_EOL, .value = NULL, .line = 7},
+
+    // var res = x * (2 + 3) EOL
+    {.type = TOKEN_VAR, .value = NULL, .line = 8},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 8},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 8},
+    {.type = TOKEN_IDENTIFIER, .value = "x", .line = 8},
+    {.type = TOKEN_MUL, .value = NULL, .line = 8},
+    {.type = TOKEN_LBRACKET, .value = NULL, .line = 8},
+    {.type = TOKEN_INT_LITERAL, .value = "2", .line = 8},
+    {.type = TOKEN_ADD, .value = NULL, .line = 8},
+    {.type = TOKEN_INT_LITERAL, .value = "3", .line = 8},
+    {.type = TOKEN_RBRACKET, .value = NULL, .line = 8},
+    {.type = TOKEN_EOL, .value = NULL, .line = 8},
+
+    // if res > 20 then EOL
+    {.type = TOKEN_IF, .value = NULL, .line = 9},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 9},
+    {.type = TOKEN_GT, .value = NULL, .line = 9},
+    {.type = TOKEN_INT_LITERAL, .value = "20", .line = 9},
+    {.type = TOKEN_THEN, .value = NULL, .line = 9},
+    {.type = TOKEN_EOL, .value = NULL, .line = 9},
+
+    // THEN blok: INDENT ... EOL DEDENT
+    {.type = TOKEN_INDENT, .value = NULL, .line = 10},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 10},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 10},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 10},
+    {.type = TOKEN_ADD, .value = NULL, .line = 10},
+    {.type = TOKEN_INT_LITERAL, .value = "1", .line = 10},
+    {.type = TOKEN_EOL, .value = NULL, .line = 10},
+    {.type = TOKEN_DEDENT, .value = NULL, .line = 11},
+
+    // else EOL
+    {.type = TOKEN_ELSE, .value = NULL, .line = 11},
+    {.type = TOKEN_EOL, .value = NULL, .line = 11},
+
+    // ELSE blok: INDENT ... EOL DEDENT
+    {.type = TOKEN_INDENT, .value = NULL, .line = 12},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 12},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 12},
+    {.type = TOKEN_INT_LITERAL, .value = "0", .line = 12},
+    {.type = TOKEN_EOL, .value = NULL, .line = 12},
+    {.type = TOKEN_DEDENT, .value = NULL, .line = 13}, 
+
+    // hned začíná while res < 50 do EOL
+    {.type = TOKEN_WHILE, .value = NULL, .line = 14},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 14},
+    {.type = TOKEN_LT, .value = NULL, .line = 14},
+    {.type = TOKEN_INT_LITERAL, .value = "50", .line = 14},
+    {.type = TOKEN_DO, .value = NULL, .line = 14},
+    {.type = TOKEN_EOL, .value = NULL, .line = 14},
+
+    // WHILE blok: INDENT ... EOL DEDENT
+    {.type = TOKEN_INDENT, .value = NULL, .line = 15},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 15},
+    {.type = TOKEN_ASSIGN, .value = NULL, .line = 15},
+    {.type = TOKEN_IDENTIFIER, .value = "res", .line = 15},
+    {.type = TOKEN_ADD, .value = NULL, .line = 15},
+    {.type = TOKEN_INT_LITERAL, .value = "10", .line = 15},
+    {.type = TOKEN_EOL, .value = NULL, .line = 15},
+    {.type = TOKEN_DEDENT, .value = NULL, .line = 16},
+
+    // return EOL
+    {.type = TOKEN_RETURN, .value = NULL, .line = 17},
+    {.type = TOKEN_EOL, .value = NULL, .line = 17},
+
+    // Konec hlavního bloku DEDENT
+    {.type = TOKEN_DEDENT, .value = NULL, .line = 18},
 
     // Konec souboru
-    {.type = TOKEN_EOF, .value = NULL}
+    {.type = TOKEN_EOF, .value = NULL, .line = 19}
 };
+
 
 static size_t token_index = 0;
 
