@@ -3,8 +3,9 @@
 
 #include "token.h"
 #include "ast.h"
+#include "error.h"
 
 // Hlavní funkce pro zpracování výrazu precedenčním parserem
-int parse_expression(Token *current_token, AstNode **out_node);
+ErrorCode parse_expression(Token *current_token, AstNode **out_node);
 
 #endif

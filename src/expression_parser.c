@@ -161,7 +161,7 @@ static AstOp token_to_ast_op(TokenType type) {
  * @param out_node Výstupní ukazatel, do kterého se uloží vytvořený kořenový uzel AST
  * @return ERR_OK při úspěchu, jinak chybový kód.
  */
-int parse_expression(Token *current_token, AstNode **out_node) {
+ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
     //Inicializace zásobníku
     PrecStack stack;
     prec_stack_init(&stack);
@@ -220,7 +220,7 @@ int parse_expression(Token *current_token, AstNode **out_node) {
                 return ERR_SYNTAX;
             }
 
-            *current_token = get_next_token();
+            *current_token = parse_get_next_token();
 
         //2. Redukce - nahradíme výraz jedním obecným uzlem EXPR
         } else if (action == '>') {
@@ -251,7 +251,7 @@ int parse_expression(Token *current_token, AstNode **out_node) {
                         return ERR_INTERNAL;
                     }
                 } else {
-                    //STANDARDNÍ OPERACE O 3 PRVCÍCH: "( E )" nebo "E1 operand E2"
+                    //Standartní operace O 3 prvcích: "( E )" nebo "E1 operand E2"
 
                     //Popneme 3 prvky
                     PrecItem right_item = prec_stack_pop(&stack);   // Popneme pravý E nebo ')'

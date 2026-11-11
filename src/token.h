@@ -61,6 +61,10 @@ typedef enum {
     // Odsazení
     TOKEN_INDENT,   /**< Zvýšení úrovně odsazení */
     TOKEN_DEDENT,   /**< Snížení úrovně odsazení */
+
+    // Chybové stavy z lexeru
+    TOKEN_ERROR,
+    INDENT_ERROR,
 } TokenType;
 
 /**

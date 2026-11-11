@@ -3,6 +3,7 @@
 
 #include "token.h"
 #include "ast.h"
+#include "error.h"
 
 /**
  * @brief Spustí syntaktickou analýzu programu a vygeneruje AST strom.
@@ -10,10 +11,12 @@
  * @param out_ast Výstupní ukazatel na kořen vygenerovaného AST stromu
  * @return int ERR_OK při úspěchu, chybový kód při syntaktické nebo interní chybě
  */
-int parse(AstNode **out_ast);
+ErrorCode parse(AstNode **out_ast);
 
-// Prototypy funkcí scanneru (poskytne je scanner)
+// Funkce pro načtení dalšího tokenu
+Token parse_get_next_token(void);
+
+// Funkce pro načtení dalšího tokenu (poskytne scanner)
 Token get_next_token(void);
-Token peek_next_token(void);
 
 #endif

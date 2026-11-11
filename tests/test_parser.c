@@ -200,9 +200,7 @@ Token get_next_token(void) {
     return test_tokens[token_index++];
 }
 
-Token peek_next_token(void) {
-    return test_tokens[token_index];
-}
+
 
 int main(void) {
     
