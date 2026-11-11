@@ -1,5 +1,9 @@
 #ifndef LEXER_H
 #define LEXER_H
+#include "indent_stack.h"
+#include "token.h"
+#include <stdbool.h>
+
 /**
  * @brief Struktura pro stavy lexeru
  */
@@ -34,40 +38,60 @@ typedef enum {
     INV_MAIN_ANNOT_3,   /** Neplatná main anotace */
 
     // koncové stavy
-    VALID_ID,
-    VALID_INT,
-    VALID_INT_ZERO,
-    VALID_DOUBLE,
-    VALID_DOUBLE_EXP,
-    VALID_DOUBLE_SUFFIX,
-    VALID_STR,
-    VALID_EMPTY_STRING,
-    VALID_ML_STR,
-    NO_TOKEN_1,
-    NO_TOKEN_2,
-    VALID_ANNOT_MAIN,
-    DOT,
-    LBRACKET,
-    RBRACKET,
-    COLON,
-    SEMICOLON,
-    ASSIGN,
-    COMMA,
-    INDENT,
-    DEDENT,
-    ADD,
-    SUB,
-    MUL,
-    DIV,
-    EQ,
-    NEQ,
-    LT,
-    GT,
-    LTE,
-    GTE,
-    EOL,
-    EOF,
-    EOL_EOF
+    VALID_ID,            /**< Validní identifikátor */
+    VALID_INT,           /**< Validní integer */
+    VALID_INT_ZERO,      /**< Validní nulový integer */
+    VALID_DOUBLE,        /**< Validní double */
+    VALID_DOUBLE_EXP,    /**< Validní double s exponentem */
+    VALID_DOUBLE_SUFFIX, /**< Validní double se suffixem d,D */
+    VALID_STR,           /**< Validní řetězec */
+    VALID_EMPTY_STRING,  /**< Validní prázdný řetězec */
+    VALID_ML_STR,        /**< Validní víceřádkový řetězec */
+    NO_TOKEN_1,          /**< Žádný token */
+    NO_TOKEN_2,          /**< Žádný token */
+    VALID_ANNOT_MAIN,    /**< Validní main anotace */
+    DOT,                 /**< . */
+    LBRACKET,            /**< ( */
+    RBRACKET,            /**< ) */
+    COLON,               /**< : */
+    SEMICOLON,           /**< ; */
+    ASSIGN,              /**< = */
+    COMMA,               /**< , */
+    INDENT,              /**< odsazení */
+    DEDENT,              /**< zpětné odsazení */
+    ADD,                 /**< + */
+    SUB,                 /**< - */
+    MUL,                 /**< * */
+    DIV,                 /**< / */
+    EQ,                  /**< == */
+    NEQ,                 /**< != */
+    LT,                  /**< < */
+    GT,                  /**< > */
+    LTE,                 /**< <= */
+    GTE,                 /**< >= */
+    EOL,                 /**< Konec řádku */
+    EOF,                 /**<  Konec souboru */
+    EOL_EOF              /**< Konec řádku a souboru zároveň  */
 } lexer_state;
+
+typedef struct Lexer {
+    lexer_state state;
+    bool line_empty;
+    bool tab_on_start;
+    bool contains_eol;
+    unsigned int line;
+    unsigned int comment_depth;
+    unsigned int bracket_depth;
+    unsigned int indent_count;
+    Indent_stack indent_stack;
+} Lexer;
+
+Lexer *lexer_init();
+
+/**
+ * @brief Funkce implementovaná jako konečný automat (s pár rozšířeními)
+ * @return vrací následující token
+ */
+Token get_next_token(Lexer *lexer);
 
 #endif

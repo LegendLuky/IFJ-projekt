@@ -57,6 +57,9 @@ typedef enum {
     TOKEN_GT,  // >
     TOKEN_LTE, // <=
     TOKEN_GTE, // >=
+
+    // Chybový token
+    TOKEN_ERROR
 } TokenType;
 
 typedef struct {
