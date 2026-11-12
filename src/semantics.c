@@ -235,7 +235,7 @@ static ErrorCode check_and_convert(AstNode **expr, DataType target);
  * @brief Zanalyzuje podmínku if nebo while
  *
  * @param context Kontext sémantické analýzy
- * @param condition AST uzel reprezentující podmínku (AST_IF nebo AST_WHILE)
+ * @param condition Adresa ukazatele na uzel s výrazem podmínky
  * @return Odpovídající chybový kód
  */
 static ErrorCode analyze_condition(SemContext *context, AstNode **condition);
@@ -257,6 +257,14 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt);
  * @return Odpovídající chybový kód
  */
 static ErrorCode analyze_block(SemContext *context, AstNode *block);
+
+/**
+ * @brief Funkce, která zanalyzuje tělo funkce a parametry
+ *
+ * @param context Kontext sémantické analýzy
+ * @param function Uzel AST reprezentující funkci
+ */
+static ErrorCode analyze_function(SemContext *context, AstNode *function);
 
 // ===== IMPLEMENTACE =====
 static BuiltInInfo *find_builtin(char *name) {
@@ -1050,6 +1058,43 @@ static ErrorCode analyze_block(SemContext *context, AstNode *block) {
     return err;
 }
 
+static ErrorCode analyze_function(SemContext *context, AstNode *function) {
+    if (context == NULL || function == NULL || (function->type != AST_FUNC && function->type != AST_MAIN_FUNC) ||
+        function->right == NULL || function->right->type != AST_BLOCK) {
+        return ERR_INTERNAL;
+    }
+
+    // vytvoříme si rozsah pro parametry i tělo funkce
+    ErrorCode err = scope_push(&context->scopes);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    context->current_function = function;
+
+    // uložení parametrů do rozsahu jako nemodifikovatelné lokální proměnné
+    for (AstNode *param = function->left; param != NULL; param = param->next) {
+        err = scope_declare(&context->scopes, param->value, param->data_type, false);
+        if (err != ERR_OK) {
+            scope_pop(&context->scopes);
+            context->current_function = NULL;
+            return err;
+        }
+    }
+
+    // analyzujeme tělo funkce ve stejném rozsahu, kde jsou parametry
+    for (AstNode *stmt = function->right->left; stmt != NULL; stmt = stmt->next) {
+        err = analyze_stmt(context, stmt);
+        if (err != ERR_OK) {
+            break;
+        }
+    }
+
+    scope_pop(&context->scopes);
+    context->current_function = NULL;
+    return err;
+}
+
 ErrorCode sem_analyze(AstNode *program) {
     if (program == NULL || program->type != AST_PROGRAM) {
         return ERR_INTERNAL;
@@ -1066,7 +1111,15 @@ ErrorCode sem_analyze(AstNode *program) {
     // 1. průchod AST - registrování všech funkcí a kontrola @main
     ErrorCode err = register_all_functions(&context.functions, program);
 
-    // TODO: 2. průchod (analýza funkcí)
+    // 2. průchod AST - analýza funkcí (parametrů a těl)
+    if (err == ERR_OK) {
+        for (AstNode *function = program->left; function != NULL; function = function->next) {
+            err = analyze_function(&context, function);
+            if (err != ERR_OK) {
+                break;
+            }
+        }
+    }
 
     // úklid
     scope_destroy(&context.scopes);
