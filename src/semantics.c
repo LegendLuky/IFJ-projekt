@@ -1,3 +1,10 @@
+/**
+ * @file semantics.c
+ *
+ * @brief Hlavní soubor implementující sémantickou analýzu programu
+ * @author David Jonák (xjonakd00)
+ */
+
 #include "semantics.h"
 #include "ast.h"
 #include "error.h"
@@ -5,6 +12,8 @@
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
+
+// ===== STRUKTURY ====
 
 /**
  * @brief Struktura zásobníku rozsahů platnosti (tabulek symbolů)
@@ -19,9 +28,10 @@ typedef struct {
  * @brief Struktura uchovávající stav sémantické analýzy
  */
 typedef struct {
-    TTable *functions; /**< Tabulka symbolů s uloženými funkcemi */
-    ScopeStack scopes; /**< Zásobník rozsahů platnosti */
-    // pravděpodobně ještě něco přibyde
+    TTable *functions;         /**< Tabulka symbolů s uloženými funkcemi */
+    ScopeStack scopes;         /**< Zásobník rozsahů platnosti */
+    AstNode *program;          /**< Pro dohledání uzlu funkce podle jména*/
+    AstNode *current_function; /**< Právě analyzovaná funkce */
 } SemContext;
 
 /**
@@ -49,12 +59,206 @@ static BuiltInInfo built_in_functions[] = {
     {"chr", TYPE_STRING, 1, (DataType[]){TYPE_INT}},
 };
 
+// ===== PROTOTYPY STATIC FUNKCÍ =====
+
 /**
  * @brief Funkce, která slouží k najití vestavěné funkce (ty budou inicializované v poli)
  *
  * @param name Název funkce
  * @return Ukazatel na funkci v případě úspěchu, v případě neúspěchu NULL
  */
+static BuiltInInfo *find_builtin(char *name);
+
+/**
+ * @brief Rozhoduje, zda je přiřazení dvou datových typů v pořádku
+ *
+ * @param target Cílová proměnná
+ * @param source Zdrojová proměnná
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode check_type_assignment(DataType target, DataType source);
+
+/**
+ * @brief Rozhodne o výsledném datovém typu při provedení binární operace
+ *
+ * @param first První proměnná
+ * @param second Druhá proměnná
+ * @param operation Aritmetická binární operace (nesmí být relační)
+ * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě neplatné operace
+ */
+static DataType math_operation_output(DataType first, DataType second, AstOp operation);
+
+/**
+ * @brief Rozhoduje zda je porovnání dvou proměnných relačním operátorem v pořádku
+ *
+ * @param first První proměnná
+ * @param second Druhá proměnná
+ * @param operation Relační binární operace
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode check_relation_operation(DataType first, DataType second, AstOp operation);
+
+/**
+ * @brief Rozhodne o výsledném datovém typu při provedení unární operace
+ *
+ * @param operand Zadaný operand
+ * @param operation Zadaná unární operace
+ * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě neplatné operace
+ */
+static DataType unary_operation_output(DataType operand, AstOp operation);
+
+/**
+ * @brief Převede výstup funkce z tabulky symbolů na chybový kód
+ *
+ * @param result Výsledek funkce z tabulky symbolů
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode tb_result_to_err(TB_result result);
+
+/**
+ * @brief Uloží funkci nalezenou v uzlu AST do tabulky symbolů
+ *
+ * @param table Tabulka symbolů
+ * @param function Uzel AST, který reprezentuje funkci
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode register_function(TTable **table, AstNode *function);
+
+/**
+ * @brief Projde AST a uloží do tabulky symbolů všechny funkce
+ *
+ * @param table Tabulka symbolů
+ * @param program První uzel AST
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode register_all_functions(TTable **table, AstNode *program);
+
+/**
+ * @brief Do zásobníku přidá na vrchol další tabulku (rozsah)
+ *
+ * @param stack Zásobník
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_push(ScopeStack *stack);
+
+/**
+ * @brief Z vrcholu zásobníku odebere tabulku (rozsah)
+ *
+ * @param stack Zásobník
+ */
+static void scope_pop(ScopeStack *stack);
+
+/**
+ * @brief Uvolní paměť používanou zásobníkem s rozsahy
+ *
+ * @param stack Zásobník
+ */
+static void scope_destroy(ScopeStack *stack);
+
+/**
+ * @brief Vloží deklarovanou proměnnou do tabulky na vrcholu zásobníku
+ *
+ * @param stack Zásobník
+ * @param key Název proměnné
+ * @param type Datový typ proměnné
+ * @param is_mutable Rozhoduje, zda lze proměnnou měnit v průběhu
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool is_mutable);
+
+/**
+ * @brief Vyhledá nejbližší definici proměnné (tedy nejblíže vrcholu zásobníku)
+ *
+ * @param stack Zásobník
+ * @param key Název proměnné
+ * @param output Data, do kterých uložíme výslednou proměnnou
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output);
+
+/**
+ * @brief Vloží uzel určený pro implicitní konverzi z int na double před uzel, který reprezentuje int (obalí ho)
+ *
+ * @param int_node Adresa ukazatele na uzel, který bude implicitně konvertován (MUSÍ MÍT TYPE_INT)
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode wrap_int2double(AstNode **int_node);
+
+/**
+ * @brief Určí, zda je zadaná operace relační (pomocná funkce pro analyze_expr při analýze binární operace)
+ *
+ * @param operation Operace
+ * @return True pokud jde o relační operaci, jinak false
+ */
+static bool is_relation_op(AstOp operation);
+
+/**
+ * @brief Zanalyzuje výraz, určí jeho datový typ a zapíše ho do uzlu
+ *
+ * @param context Kontext sémantické analýzy
+ * @param expr Adresa ukazatele na uzel (výraz)
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_expr(SemContext *context, AstNode **expr);
+
+/**
+ * @brief Pomocná funkce, zanalyzuje argumenty zavolané funkce a jejich správnost
+ *
+ * @param context Kontext sémantické analýzy
+ * @param call AST uzel volání funkce (argumenty jsou v left, další přes next u daného argumentu)
+ * @param param_count Očekávaný počet parametrů
+ * @param param_types Očekávané typy parametrů
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_call_args(SemContext *context, AstNode *call, int param_count, DataType *param_types);
+
+/**
+ * @brief Zanalyzuje volání funkce a zapíše do uzlu její návratový typ
+ *
+ * @param context Kontext sémantické analýzy
+ * @param call Uzel volání funkce
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_call(SemContext *context, AstNode *call);
+
+/**
+ * @brief Pomocná funkce pro analyze_statement, kontroluje přiřazení a v případě potřeby provede implicitní konverzi z
+ * int na double
+ *
+ * @param expr Adresa ukazatele na již zkontrolovaný výraz
+ * @param target Cílový datový typ
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode check_and_convert(AstNode **expr, DataType target);
+
+/**
+ * @brief Zanalyzuje podmínku if nebo while
+ *
+ * @param context Kontext sémantické analýzy
+ * @param condition AST uzel reprezentující podmínku (AST_IF nebo AST_WHILE)
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_condition(SemContext *context, AstNode **condition);
+
+/**
+ * @brief Zanalyzuje příkaz, určí jeho správnost
+ *
+ * @param context Kontext sémantické analýzy
+ * @param stmt AST uzel příkazu
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt);
+
+/**
+ * @brief Zanalyzuje blok kódu
+ *
+ * @param context Kontext sémantické analýzy
+ * @param block Uzel AST reprezentující blok kódu
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode analyze_block(SemContext *context, AstNode *block);
+
+// ===== IMPLEMENTACE =====
 static BuiltInInfo *find_builtin(char *name) {
     if (name == NULL) {
         return NULL;
@@ -72,13 +276,6 @@ static BuiltInInfo *find_builtin(char *name) {
     return NULL;
 }
 
-/**
- * @brief Rozhoduje, zda je přiřazení dvou datových typů v pořádku
- *
- * @param target Cílová proměnná
- * @param source Zdrojová proměnná
- * @return kód podle úspěchu/neúspěchu
- */
 static ErrorCode check_type_assignment(DataType target, DataType source) {
     // Neplatné typy
     if (target == TYPE_NONE || target == TYPE_UNDEFINED || source == TYPE_NONE || source == TYPE_UNDEFINED ||
@@ -97,15 +294,6 @@ static ErrorCode check_type_assignment(DataType target, DataType source) {
     return ERR_SEM_TYPE;
 }
 
-/**
- * @brief Rozhodne o výsledném datovém typu při provedení binární operace
- *
- * @param first První proměnná
- * @param second Druhá proměnná
- * @param operation Aritmetická binární operace (nesmí být relační)
- * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě
- * neplatné operace
- */
 static DataType math_operation_output(DataType first, DataType second, AstOp operation) {
 
     // Operace + pro string
@@ -137,14 +325,6 @@ static DataType math_operation_output(DataType first, DataType second, AstOp ope
     return TYPE_UNDEFINED;
 }
 
-/**
- * @brief Rozhoduje zda je porovnání dvou proměnných relačním operátorem v pořádku
- *
- * @param first První proměnná
- * @param second Druhá proměnná
- * @param operation Relační binární operace
- * @return kód podle úspěchu/neúspěchu
- */
 static ErrorCode check_relation_operation(DataType first, DataType second, AstOp operation) {
     if (first == TYPE_NONE || first == TYPE_UNDEFINED || second == TYPE_NONE || second == TYPE_UNDEFINED ||
         first == TYPE_ANY || second == TYPE_ANY) {
@@ -193,13 +373,6 @@ static ErrorCode check_relation_operation(DataType first, DataType second, AstOp
     return ERR_SEM_TYPE;
 }
 
-/**
- * @brief Rozhodne o výsledném datovém typu při provedení unární operace
- *
- * @param operand Zadaný operand
- * @param operation Zadaná unární operace
- * @return Výsledný datový typ po provedení operace (TYPE_UNDEFINED) v případě neplatné operace
- */
 static DataType unary_operation_output(DataType operand, AstOp operation) {
     if (operation == OP_UMINUS) {
         if (operand == TYPE_INT || operand == TYPE_DOUBLE) {
@@ -210,12 +383,6 @@ static DataType unary_operation_output(DataType operand, AstOp operation) {
     return TYPE_UNDEFINED;
 }
 
-/**
- * @brief Převede výstup funkce z tabulky symbolů na chybový kód
- *
- * @param result Výsledek funkce z tabulky symbolů
- * @return Odpovídající chybový kód
- */
 static ErrorCode tb_result_to_err(TB_result result) {
     if (result == TABLE_OK) {
         return ERR_OK;
@@ -233,13 +400,6 @@ static ErrorCode tb_result_to_err(TB_result result) {
     return ERR_INTERNAL;
 }
 
-/**
- * @brief Uloží funkci nalezenou v uzlu AST do tabulky symbolů
- *
- * @param table Tabulka symbolů
- * @param function Uzel AST, který reprezentuje funkci
- * @return Odpovídající chybový kód
- */
 static ErrorCode register_function(TTable **table, AstNode *function) {
     // kontrola předaných argumentů
     if (function == NULL || table == NULL || *table == NULL ||
@@ -283,13 +443,6 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
     return tb_result_to_err(result);
 }
 
-/**
- * @brief Projde AST a uloží do tabulky symbolů všechny funkce
- *
- * @param table Tabulka symbolů
- * @param program První uzel AST
- * @return Odpovídající chybový kód
- */
 static ErrorCode register_all_functions(TTable **table, AstNode *program) {
     // zkontrolujeme argumenty
     if (program == NULL || program->type != AST_PROGRAM) {
@@ -334,12 +487,6 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
     return ERR_OK;
 }
 
-/**
- * @brief Do zásobníku přidá na vrchol další tabulku (rozsah)
- *
- * @param stack Zásobník
- * @return Odpovídající chybový kód
- */
 static ErrorCode scope_push(ScopeStack *stack) {
     if (stack == NULL) {
         return ERR_INTERNAL;
@@ -379,11 +526,6 @@ static ErrorCode scope_push(ScopeStack *stack) {
     return ERR_OK;
 }
 
-/**
- * @brief Z vrcholu zásobníku odebere tabulku (rozsah)
- *
- * @param stack Zásobník
- */
 static void scope_pop(ScopeStack *stack) {
     if (stack == NULL || stack->tables == NULL || stack->count <= 0) {
         return;
@@ -394,11 +536,6 @@ static void scope_pop(ScopeStack *stack) {
     stack->count--;
 }
 
-/**
- * @brief Uvolní paměť používanou zásobníkem s rozsahy
- *
- * @param stack Zásobník
- */
 static void scope_destroy(ScopeStack *stack) {
     if (stack == NULL) {
         return;
@@ -413,15 +550,6 @@ static void scope_destroy(ScopeStack *stack) {
     stack->capacity = 0;
 }
 
-/**
- * @brief Vloží deklarovanou proměnnou do tabulky na vrcholu zásobníku
- *
- * @param stack Zásobník
- * @param key Název proměnné
- * @param type Datový typ proměnné
- * @param is_mutable Rozhoduje, zda lze proměnnou měnit v průběhu
- * @return Odpovídající chybový kód
- */
 static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool is_mutable) {
     if (stack == NULL || stack->count == 0 || key == NULL || type == TYPE_ANY || type == TYPE_NONE ||
         type == TYPE_UNDEFINED) {
@@ -433,14 +561,6 @@ static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool
     return tb_result_to_err(insert_variable(table, key, type, is_mutable));
 }
 
-/**
- * @brief Vyhledá nejbližší definici proměnné (tedy nejblíže vrcholu zásobníku)
- *
- * @param stack Zásobník
- * @param key Název proměnné
- * @param output Data, do kterých uložíme výslednou proměnnou
- * @return Odpovídající chybový kód
- */
 static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
     if (stack == NULL || key == NULL || output == NULL) {
         return ERR_INTERNAL;
@@ -460,12 +580,6 @@ static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
     return ERR_SEM_UNDEFINED;
 }
 
-/**
- * @brief Vloží uzel určený pro implicitní konverzi z int na double před uzel, který reprezentuje int (obalí ho)
- *
- * @param int_node Adresa ukazatele na uzel, který bude implicitně konvertován (MUSÍ MÍT TYPE_INT)
- * @return Odpovídající chybový kód
- */
 static ErrorCode wrap_int2double(AstNode **int_node) {
     if (int_node == NULL || *int_node == NULL || (*int_node)->data_type != TYPE_INT) {
         return ERR_INTERNAL;
@@ -492,30 +606,11 @@ static ErrorCode wrap_int2double(AstNode **int_node) {
     return ERR_OK;
 }
 
-/**
- * @brief Určí, zda je zadaná operace relační (pomocná funkce pro analyze_expr při analýze binární operace)
- *
- * @param operation Operace
- * @return True pokud jde o relační operaci, jinak false
- */
 static bool is_relation_op(AstOp operation) {
     return operation == OP_LT || operation == OP_LTE || operation == OP_GT || operation == OP_GTE ||
            operation == OP_EQ || operation == OP_NEQ;
 }
 
-// prototyp funkce výše, protože ho potřebují i pomocné funkce, které budou
-// používány v analyze_expr
-static ErrorCode analyze_expr(SemContext *context, AstNode **expr);
-
-/**
- * @brief Pomocná funkce, zanalyzuje argumenty zavolané funkce a jejich správnost
- *
- * @param context Kontext sémantické analýzy
- * @param call AST uzel volání funkce (argumenty jsou v left, další přes next u daného argumentu)
- * @param param_count Očekávaný počet parametrů
- * @param param_types Očekávané typy parametrů
- * @return Odpovídající chybový kód
- */
 static ErrorCode analyze_call_args(SemContext *context, AstNode *call, int param_count, DataType *param_types) {
     // zanalyzujeme každý argument volané funkce
     int arg_count = 0;
@@ -568,13 +663,6 @@ static ErrorCode analyze_call_args(SemContext *context, AstNode *call, int param
     return ERR_OK;
 }
 
-/**
- * @brief Zanalyzuje volání funkce a zapíše do uzlu její návratový typ
- *
- * @param context Kontext sémantické analýzy
- * @param call Uzel volání funkce
- * @return Odpovídající chybový kód
- */
 static ErrorCode analyze_call(SemContext *context, AstNode *call) {
     if (context == NULL || call == NULL || call->type != AST_CALL) {
         return ERR_INTERNAL;
@@ -620,13 +708,6 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
     return ERR_OK;
 }
 
-/**
- * @brief Zanalyzuje výraz, určí jeho datový typ a zapíše ho do uzlu
- *
- * @param context Kontext sémantické analýzy
- * @param expr Adresa ukazatele na uzel (výraz)
- * @return Odpovídající chybový kód
- */
 static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
     if (context == NULL || expr == NULL || *expr == NULL) {
         return ERR_INTERNAL;
@@ -752,14 +833,6 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
     return ERR_INTERNAL;
 }
 
-/**
- * @brief Pomocná funkce pro analyze_statement, kontroluje přiřazení a v případě potřeby provede implicitní konverzi z
- * int na double
- *
- * @param expr Adresa ukazatele na již zkontrolovaný výraz
- * @param target Cílový datový typ
- * @return Odpovídající chybový kód
- */
 static ErrorCode check_and_convert(AstNode **expr, DataType target) {
     // lokální alias pro zdrojovou proměnnou pro jednodušší zápis
     DataType source = (*expr)->data_type;
@@ -781,13 +854,24 @@ static ErrorCode check_and_convert(AstNode **expr, DataType target) {
     return ERR_OK;
 }
 
-/**
- * @brief Zanalyzuje příkaz, určí jeho správnost
- *
- * @param context Kontext sémantické analýzy
- * @param stmt AST uzel příkazu
- * @return Odpovídající chybový kód
- */
+static ErrorCode analyze_condition(SemContext *context, AstNode **condition) {
+    if (condition == NULL || *condition == NULL || context == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    ErrorCode err = analyze_expr(context, condition);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    // podmínka musí být TYPE_BOOL
+    if ((*condition)->data_type != TYPE_BOOL) {
+        return ERR_SEM_TYPE;
+    }
+
+    return ERR_OK;
+}
+
 static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
     if (context == NULL || stmt == NULL) {
         return ERR_INTERNAL;
@@ -867,6 +951,126 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
         return ERR_OK;
     }
 
-    // pravděpodobně přibydou další příkazy
+    // zpracování IF
+    if (stmt->type == AST_IF) {
+        ErrorCode err = analyze_condition(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        err = analyze_block(context, stmt->right);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        // blok else je povinný takže ho rovnou kontrolujeme
+        return analyze_block(context, stmt->third);
+    }
+
+    // zpracování WHILE
+    if (stmt->type == AST_WHILE) {
+        ErrorCode err = analyze_condition(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        return analyze_block(context, stmt->right);
+    }
+
+    // zpracování návratu z funkce (return)
+    if (stmt->type == AST_RETURN) {
+        // lokální ukazatel pro jednodušší zápis
+        AstNode *function = context->current_function;
+        if (function == NULL) {
+            return ERR_INTERNAL;
+        }
+
+        // samostný return bez vraceného výrazu je povolen pouze pokud je unit explicitně návratový typ funkce
+        if (stmt->left == NULL) {
+            if (function->data_type != TYPE_UNIT) {
+                return ERR_SEM_OTHER;
+            }
+            stmt->data_type = TYPE_UNIT;
+            return ERR_OK;
+        }
+
+        // return s návrátovou hodnotou vyžaduje explicitně napsaný návratový typ funkce
+        if (function->data_type == TYPE_NONE) {
+            return ERR_SEM_TYPE;
+        }
+
+        // analýza vraceného výrazu
+        ErrorCode err = analyze_expr(context, &stmt->left);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        if (function->data_type == TYPE_UNIT) {
+            // hodnota se vyhodnotí a zahodí
+            if (stmt->left->data_type == TYPE_BOOL || stmt->left->data_type == TYPE_NONE ||
+                stmt->left->data_type == TYPE_UNDEFINED) {
+                return ERR_SEM_TYPE;
+            }
+        } else {
+            // zkontrolujeme zda se vracená hodnota odpovídá návratovému typu funkce
+            err = check_and_convert(&stmt->left, function->data_type);
+            if (err != ERR_OK) {
+                return err;
+            }
+        }
+
+        stmt->data_type = function->data_type;
+        return ERR_OK;
+    }
+
     return ERR_INTERNAL;
+}
+
+static ErrorCode analyze_block(SemContext *context, AstNode *block) {
+    if (context == NULL || block == NULL || block->type != AST_BLOCK) {
+        return ERR_INTERNAL;
+    }
+
+    // analyzujeme nový blok, takže si přidáme další rozsah
+    ErrorCode err = scope_push(&context->scopes);
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    // analyzujeme každý příkaz v bloku
+    for (AstNode *stmt = block->left; stmt != NULL; stmt = stmt->next) {
+        err = analyze_stmt(context, stmt);
+        if (err != ERR_OK) {
+            break;
+        }
+    }
+
+    // blok končí (nebo došlo k chybě), takže uvolníme rozsah
+    scope_pop(&context->scopes);
+    return err;
+}
+
+ErrorCode sem_analyze(AstNode *program) {
+    if (program == NULL || program->type != AST_PROGRAM) {
+        return ERR_INTERNAL;
+    }
+
+    SemContext context = {0};
+    context.program = program;
+    context.functions = table_ctor(16);
+
+    if (context.functions == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // 1. průchod AST - registrování všech funkcí a kontrola @main
+    ErrorCode err = register_all_functions(&context.functions, program);
+
+    // TODO: 2. průchod (analýza funkcí)
+
+    // úklid
+    scope_destroy(&context.scopes);
+    table_dtor(&context.functions);
+
+    return err;
 }
