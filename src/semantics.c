@@ -259,12 +259,52 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt);
 static ErrorCode analyze_block(SemContext *context, AstNode *block);
 
 /**
- * @brief Funkce, která zanalyzuje tělo funkce a parametry
+ * @brief Zanalyzuje tělo funkce a parametry
  *
  * @param context Kontext sémantické analýzy
  * @param function Uzel AST reprezentující funkci
  */
 static ErrorCode analyze_function(SemContext *context, AstNode *function);
+
+/**
+ * @brief Určí poslední příkaz v bloku
+ *
+ * @param block Uzel AST reprezentující blok
+ * @return Ukazatel na poslední příkaz v bloku
+ */
+static AstNode *block_last_stmt(AstNode *block);
+
+/**
+ * @brief Zjistí zda blok vždy končí příkazem return nebo ne
+ *
+ * @param block Uzel AST reprezentující blok
+ * @return True pokud blok vždy končí příkazem return, false pokud ne
+ */
+static bool block_always_returns(AstNode *block);
+
+/**
+ * @brief Určí zda je výsledek bloku unit
+ *
+ * @param block Uzel AST reprezentující blok
+ * @return True pokud je výsledek Unit, false pokud ne
+ */
+static bool block_is_result_unit(AstNode *block);
+
+/**
+ * @brief Připojí za příkaz uzel implicitní return (AST_RETURN)
+ *
+ * @param last Poslední příkaz v bloku
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode append_implicit_return(AstNode *last);
+
+/**
+ * @brief Zkontroluje tělo funkce, odvodí chybějící návratový typ a zajistí, aby tělo končilo příkazem return
+ *
+ * @param function Uzel funkce, jejíž tělo už bylo zanalyzováno
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode function_return(AstNode *function);
 
 // ===== IMPLEMENTACE =====
 static BuiltInInfo *find_builtin(char *name) {
@@ -1090,9 +1130,169 @@ static ErrorCode analyze_function(SemContext *context, AstNode *function) {
         }
     }
 
+    if (err == ERR_OK) {
+        err = function_return(function);
+    }
+
+    // main musí vracet unit
+    if (err == ERR_OK && function->type == AST_MAIN_FUNC && function->data_type != TYPE_UNIT) {
+        err = ERR_SEM_TYPE;
+    }
+
     scope_pop(&context->scopes);
     context->current_function = NULL;
+
     return err;
+}
+
+static AstNode *block_last_stmt(AstNode *block) {
+    if (block == NULL || block->left == NULL) {
+        return NULL;
+    }
+
+    AstNode *stmt = block->left;
+    while (stmt->next != NULL) {
+        stmt = stmt->next;
+    }
+    return stmt;
+}
+
+static bool block_always_returns(AstNode *block) {
+    if (block == NULL) {
+        return false;
+    }
+
+    AstNode *last = block_last_stmt(block);
+
+    if (last == NULL) {
+        return false;
+    }
+
+    if (last->type == AST_RETURN) {
+        return true;
+    }
+
+    if (last->type == AST_IF) {
+        return block_always_returns(last->right) && block_always_returns(last->third);
+    }
+
+    return false;
+}
+
+static bool block_is_result_unit(AstNode *block) {
+    if (block == NULL) {
+        return false;
+    }
+
+    AstNode *last = block_last_stmt(block);
+
+    if (last == NULL) {
+        return false;
+    }
+
+    if (last->type == AST_EXPR_STMT) {
+        return last->left->data_type == TYPE_UNIT;
+    }
+
+    if (last->type == AST_IF) {
+        return block_is_result_unit(last->right) && block_is_result_unit(last->third);
+    }
+
+    // tyto typy uzlu mají jako výsledek unit
+    return last->type == AST_VAL_DEF || last->type == AST_VAR_DEF || last->type == AST_ASSIGN ||
+           last->type == AST_WHILE;
+}
+
+static ErrorCode append_implicit_return(AstNode *last) {
+    if (last == NULL) {
+        return ERR_INTERNAL;
+    }
+    // vytvoříme nový uzel
+    AstNode *node_return = ast_new(AST_RETURN, last->line);
+    if (node_return == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    node_return->data_type = TYPE_UNIT;
+    last->next = node_return;
+
+    return ERR_OK;
+}
+
+static ErrorCode function_return(AstNode *function) {
+    if (function == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    AstNode *last = block_last_stmt(function->right);
+    if (last == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    if (last->type == AST_RETURN) {
+        return ERR_OK;
+    }
+
+    DataType target = function->data_type;
+
+    // posledním příkazem je samostatný výraz, tudíž je jeho hodnota výsledkem funkce
+    if (last->type == AST_EXPR_STMT) {
+        if (target == TYPE_NONE) {
+            // pokud funkce nemá explicitní návratový typ, jejím návratovým typem je datový typ samostatného výrazu
+            function->data_type = last->left->data_type;
+        } else if (target != TYPE_UNIT) {
+            // u unit se hodnota zahodí, jinak musí typ odpovídat
+            ErrorCode err = check_and_convert(&last->left, target);
+
+            if (err != ERR_OK) {
+                return err;
+            }
+        }
+
+        // samostatný výraz se změní na return
+        last->type = AST_RETURN;
+        last->data_type = function->data_type;
+
+        return ERR_OK;
+    }
+
+    // posledním příkazem je if
+    if (last->type == AST_IF) {
+        if (target == TYPE_NONE) {
+            // pokud není typ uveden, musí každá větev mít jako výsledek unit
+            if (!block_is_result_unit(last->right) || !block_is_result_unit(last->third)) {
+                return ERR_SEM_TYPE;
+            }
+
+            function->data_type = TYPE_UNIT;
+
+            return append_implicit_return(last);
+        }
+
+        if (target == TYPE_UNIT) {
+            return append_implicit_return(last);
+        }
+
+        // pokud je explicitní návratový typ jiný než unit, každá větev musí končit return
+        if (!block_always_returns(last->right) || !block_always_returns(last->third)) {
+            return ERR_SEM_TYPE;
+        }
+
+        return ERR_OK;
+    }
+
+    // u těchto příkazů je výsledek unit
+    if (last->type == AST_VAL_DEF || last->type == AST_VAR_DEF || last->type == AST_ASSIGN || last->type == AST_WHILE) {
+        if (target == TYPE_NONE) {
+            function->data_type = TYPE_UNIT;
+        } else if (target != TYPE_UNIT) {
+            return ERR_SEM_TYPE;
+        }
+
+        return append_implicit_return(last);
+    }
+
+    return ERR_INTERNAL;
 }
 
 ErrorCode sem_analyze(AstNode *program) {
