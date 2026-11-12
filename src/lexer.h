@@ -2,6 +2,7 @@
 #define LEXER_H
 #include "indent_stack.h"
 #include "token.h"
+#include "token_queue.h"
 #include <stdbool.h>
 
 /**
@@ -59,19 +60,22 @@ typedef enum {
     COMMA,               /**< , */
     INDENT,              /**< odsazení */
     DEDENT,              /**< zpětné odsazení */
-    ADD,                 /**< + */
-    SUB,                 /**< - */
-    MUL,                 /**< * */
-    DIV,                 /**< / */
-    EQ,                  /**< == */
-    NEQ,                 /**< != */
-    LT,                  /**< < */
-    GT,                  /**< > */
-    LTE,                 /**< <= */
-    GTE,                 /**< >= */
-    EOL,                 /**< Konec řádku */
-    EOF,                 /**<  Konec souboru */
-    EOL_EOF              /**< Konec řádku a souboru zároveň  */
+    L_ADD,               /**< + */
+    L_SUB,               /**< - */
+    L_MUL,               /**< * */
+    L_DIV,               /**< / */
+    L_EQ,                /**< == */
+    L_NEQ,               /**< != */
+    L_LT,                /**< < */
+    L_GT,                /**< > */
+    L_LTE,               /**< <= */
+    L_GTE,               /**< >= */
+    L_EOL,               /**< Konec řádku */
+    L_EOF,               /**<  Konec souboru */
+    L_EOL_EOF,           /**< Konec řádku a souboru zároveň  */
+
+    // speicální stav
+    MULTIPLE_TOKEN /**< V případě kdy je potřeba uložit více tokenů naráz */
 } lexer_state;
 
 typedef struct Lexer {
@@ -84,6 +88,8 @@ typedef struct Lexer {
     unsigned int bracket_depth;
     unsigned int indent_count;
     Indent_stack indent_stack;
+    LL_Token_queue token_queue;
+
 } Lexer;
 
 Lexer *lexer_init();
@@ -93,5 +99,7 @@ Lexer *lexer_init();
  * @return vrací následující token
  */
 Token get_next_token(Lexer *lexer);
+
+int append_char(char **str, char to_be_appended, unsigned int *str_size);
 
 #endif
