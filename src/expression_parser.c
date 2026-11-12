@@ -59,6 +59,7 @@ static PrecItem *prec_stack_top_terminal(PrecStack *stack) {
 //Indexy pro přístup do precedenční tabulky
 typedef enum {
     PT_ID,          // literál / identifikátor
+    PT_SUB_UNARY,   // unární mínus
     PT_MUL_DIV,     // * /
     PT_ADD_SUB,     // + -
     PT_REL,         // < <= > >= == !=
@@ -74,24 +75,26 @@ typedef enum {
 // nebo čárku ',', precedenční parser to vyhodnotí jako konec výrazu. Akce 'K' zkontroluje, 
 // že na zásobníku zůstal jediný zredukovaný výraz EXPR, a vrátí řízení rekurzivnímu parseru.
 
-//     |   i        * /      + -       rel         (       )       $
-// ________________________________________________________________________
-// i   |   E         >        >         >          E       >       >
-// * / |   <         >        >         >          <       >       >
-// + - |   <         <        >         >          <       >       >
-// rel |   <         <        <         E          <       >       >
-// (   |   <         <        <         <          <       =       E
-// )   |   <         >        >         >          E       >       >
-// $   |   <         <        <         <          <       OK      OK
+//     |   i      u-     * /      + -       rel         (       )       $
+// _________________________________________________________________________
+// i   |   E      E       >        >         >          E       >       >
+// u-  |   <      <       >        >         >          <       >       >
+// * / |   <      <       >        >         >          <       >       >
+// + - |   <      <       <        >         >          <       >       >
+// rel |   <      <       <        <         E          <       >       >
+// (   |   <      <       <        <         <          <       =       E
+// )   |   <      E       >        >         >          E       >       >
+// $   |   <      <       <        <         <          <       OK      OK
 
-static const char prec_table[7][7] = {
-    { 'E', '>', '>', '>', 'E', '>', '>' },
-    { '<', '>', '>', '>', '<', '>', '>' },
-    { '<', '<', '>', '>', '<', '>', '>' },
-    { '<', '<', '<', 'E', '<', '>', '>' },
-    { '<', '<', '<', '<', '<', '=', 'E' },
-    { '<', '>', '>', '>', 'E', '>', '>' },
-    { '<', '<', '<', '<', '<', 'K', 'K' }
+static const char prec_table[8][8] = {
+    { 'E', 'E', '>', '>', '>', 'E', '>', '>' },
+    { '<', '<', '>', '>', '>', '<', '>', '>' },
+    { '<', '<', '>', '>', '>', '<', '>', '>' },
+    { '<', '<', '<', '>', '>', '<', '>', '>' },
+    { '<', '<', '<', '<', 'E', '<', '>', '>' },
+    { '<', '<', '<', '<', '<', '<', '=', 'E' },
+    { '<', 'E', '>', '>', '>', 'E', '>', '>' },
+    { '<', '<', '<', '<', '<', '<', 'K', 'K' }
 };
 
 //Převede TokenType ze scanneru na index precedenční tabulky
@@ -103,6 +106,8 @@ static PrecIndex token_to_pt_index(TokenType type) {
         case TOKEN_ADD:
         case TOKEN_SUB:
             return PT_ADD_SUB;
+        case TOKEN_SUB_UNARY:
+            return PT_SUB_UNARY;
         case TOKEN_LT:
         case TOKEN_LTE:
         case TOKEN_GT:
@@ -178,9 +183,27 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             return ERR_SYNTAX;
         }
 
+        TokenType input_type = current_token->type;
+
+        //Rozlišení unárního a binárního minus
+        //Rozhodujeme podle toho, co leží před minusem na vrcholu zásobníku
+        if(input_type == TOKEN_SUB) {
+
+            PrecItem stack_top = stack.items[stack.top];
+
+
+            //Operace je unární, pokud na vrcholu zásobníku neleží:
+            //  zredukovaný výraz (EXPR)
+            //  ještě nezredukovaný literál/identifikátor (PT_ID)
+            //  pravá závorka ')'
+            if (stack_top.kind != EXPR && token_to_pt_index(stack_top.type) != PT_ID && stack_top.type != TOKEN_RBRACKET) {
+                input_type = TOKEN_SUB_UNARY;
+            }
+        }
+
         //Převod tokenů na indexy do precedenční tabulky
         PrecIndex stack_idx = token_to_pt_index(top_item->type);
-        PrecIndex input_idx = token_to_pt_index(current_token->type);
+        PrecIndex input_idx = token_to_pt_index(input_type);
 
         //Vytáhnutí příslušné akce z precedenční tabulky
         char action = prec_table[stack_idx][input_idx];
@@ -215,7 +238,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             }
 
             //Posun nového tokenu na zásobník a načtení dalšího
-            PrecItem new_item = {.kind = TOKEN, .type = current_token->type, .ast_node = node};
+            PrecItem new_item = {.kind = TOKEN, .type = input_type, .ast_node = node};
             if (prec_stack_push(&stack, new_item) == false) {
                 return ERR_SYNTAX;
             }
@@ -227,13 +250,38 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             AstNode *new_ast_node = NULL;
 
             //Redukce jednoduchého literálu / identifikátoru (pravidlo E -> i)
-            //Pokud je na vrcholu samostatný token (číslo, string, ID) a není to pravá závorka ')'
-            if (stack.items[stack.top].kind == TOKEN && stack.items[stack.top].type != TOKEN_RBRACKET) {
+            //Pokud je na vrcholu jen literál nebo identifikátor (nedovolujeme samostatnou redukci operátoru)
+            if (stack.items[stack.top].kind == TOKEN && token_to_pt_index(stack.items[stack.top].type) == PT_ID) {
+
                 PrecItem item = prec_stack_pop(&stack); // Popneme 1 prvek (i)
                 new_ast_node = item.ast_node;           // Uzel vytvořený při Shiftu předáme dál
 
+            
+            
+            } else if (stack.top >= 2 &&
+                       stack.items[stack.top].kind == EXPR &&
+                       stack.items[stack.top - 1].type == TOKEN_SUB_UNARY) {
+                
+                //Redukce unárního minus (-E)
+                PrecItem operand_item = prec_stack_pop(&stack); // popneme EXPR
+                prec_stack_pop(&stack);                         // popneme TOKEN_SUB_UNARY
+
+                new_ast_node = ast_new(AST_UNARY, current_token->line);
+                if (new_ast_node == NULL) {
+                    ast_free(new_ast_node);
+                    return ERR_INTERNAL;
+                }
+
+                new_ast_node->op = OP_UMINUS;
+                new_ast_node->left = operand_item.ast_node;
+            
             } else {
                 //Redukce složitějších výrazů (operace o 3 prvcích nebo Unit literál)
+
+                // Pokud na zásobníku nejsou ani 2 prvky nad '$', nemůže jít o platnou redukci
+                if (stack.top < 2) {
+                    return ERR_SYNTAX;
+                }
 
                 //Podíváme se na 2 horní prvky zásobníku
                 PrecItem top_item = stack.items[stack.top];         //Na vrcholu očekáváme ')'

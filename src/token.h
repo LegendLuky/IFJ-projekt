@@ -65,6 +65,9 @@ typedef enum {
     // Chybové stavy z lexeru
     TOKEN_ERROR,
     INDENT_ERROR,
+
+    // Interní token pouze pro precedenční parser
+    TOKEN_SUB_UNARY /**< Unární operace minus */
 } TokenType;
 
 /**
