@@ -12,7 +12,7 @@ typedef enum {
     // nekoncové stavy
     START,              /**< Počáteční stav */
     INV_ID,             /**< Neplatný identifikátor */
-    INV_INT,            /**< Neplatný int */
+    INV_NUM,            /**< Neplatný zápis čísla */
     INV_DOUBLE_0,       /**< Neplatný double */
     INV_DOUBLE_1,       /**< Neplatný double */
     INV_DOUBLE_2,       /**< Neplatný double */
