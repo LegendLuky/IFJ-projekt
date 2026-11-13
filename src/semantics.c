@@ -29,6 +29,14 @@ typedef struct {
 } ScopeStack;
 
 /**
+ * @brief Rámec zavolaných funkcí
+ */
+typedef struct CallFrame {
+    AstNode *cur_function;           /**< Funkce, která se právě analyzuje */
+    struct CallFrame *prev_function; /**< Funkce, která současně analyzovanou funkci zavolala */
+} CallFrame;
+
+/**
  * @brief Struktura uchovávající stav sémantické analýzy
  */
 typedef struct {
@@ -36,6 +44,7 @@ typedef struct {
     ScopeStack scopes;         /**< Zásobník rozsahů platnosti */
     AstNode *program;          /**< Pro dohledání uzlu funkce podle jména*/
     AstNode *current_function; /**< Právě analyzovaná funkce */
+    CallFrame *frames;         /**< Vrchol zásobníku rozpracovaných volaných funkcí */
 } SemContext;
 
 /**
@@ -780,6 +789,28 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
         return err;
     }
 
+    // volaná funkce se právě analyzuje, funkce které ji zavolaly rekurzí musí mít explicitní návratový typ
+    if (builtin == NULL) {
+        TData *called_function_data = get_data_ptr(context->functions, call->value);
+
+        if (called_function_data != NULL && called_function_data->function_state == FUNC_IN_PROGRESS) {
+            AstNode *called_function = find_function_node(context->program, call->value);
+
+            if (called_function == NULL) {
+                return ERR_INTERNAL;
+            }
+
+            for (CallFrame *frame = context->frames; frame != NULL; frame = frame->prev_function) {
+                if (frame->cur_function->data_type == TYPE_NONE) {
+                    return ERR_SEM_TYPE;
+                }
+                if (frame->cur_function == called_function) {
+                    break;
+                }
+            }
+        }
+    }
+
     if (return_type == TYPE_NONE || return_type == TYPE_UNDEFINED) {
         TData *table_function = get_data_ptr(context->functions, call->value);
         AstNode *ast_function = find_function_node(context->program, call->value);
@@ -1075,6 +1106,9 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
 
         // samostný return bez vraceného výrazu je povolen pouze pokud je unit explicitně návratový typ funkce
         if (stmt->left == NULL) {
+            if (function->data_type == TYPE_NONE) {
+                return ERR_SEM_TYPE;
+            }
             if (function->data_type != TYPE_UNIT) {
                 return ERR_SEM_OTHER;
             }
@@ -1341,7 +1375,7 @@ static AstNode *find_function_node(AstNode *program, char *key) {
     }
 
     for (AstNode *node = program->left; node != NULL; node = node->next) {
-        if (node->type == AST_FUNC && strcmp(node->value, key) == 0) {
+        if ((node->type == AST_FUNC || node->type == AST_MAIN_FUNC) && strcmp(node->value, key) == 0) {
             return node;
         }
     }
@@ -1369,7 +1403,22 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
 
     // funkce ještě nebyla analyzována, takže ji zanalyzujeme
     table_function->function_state = FUNC_IN_PROGRESS;
+
+    CallFrame frame = {ast_function, context->frames};
+    context->frames = &frame;
+
+    // uložíme si současný kontext
+    ScopeStack saved_scopes = context->scopes;
+    AstNode *saved_function = context->current_function;
+    context->scopes = (ScopeStack){0};
+
     ErrorCode err = analyze_function(context, ast_function);
+
+    // vrátíme si zpět současný kontext
+    scope_destroy(&context->scopes);
+    context->scopes = saved_scopes;
+    context->current_function = saved_function;
+    context->frames = frame.prev_function;
 
     if (err != ERR_OK) {
         return err;
