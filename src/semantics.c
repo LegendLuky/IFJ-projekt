@@ -789,14 +789,13 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
         return err;
     }
 
-    // volaná funkce se právě analyzuje, funkce které ji zavolaly rekurzí musí mít explicitní návratový typ
     if (builtin == NULL) {
-        TData *called_function_data = get_data_ptr(context->functions, call->value);
+        TData *table_function = get_data_ptr(context->functions, call->value);
+        AstNode *ast_function = find_function_node(context->program, call->value);
 
-        if (called_function_data != NULL && called_function_data->function_state == FUNC_IN_PROGRESS) {
-            AstNode *called_function = find_function_node(context->program, call->value);
-
-            if (called_function == NULL) {
+        // volaná funkce se právě analyzuje, funkce které ji zavolaly rekurzí musí mít explicitní návratový typ
+        if (table_function != NULL && table_function->function_state == FUNC_IN_PROGRESS) {
+            if (ast_function == NULL) {
                 return ERR_INTERNAL;
             }
 
@@ -804,23 +803,21 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
                 if (frame->cur_function->data_type == TYPE_NONE) {
                     return ERR_SEM_TYPE;
                 }
-                if (frame->cur_function == called_function) {
+                if (frame->cur_function == ast_function) {
                     break;
                 }
             }
         }
-    }
 
-    if (return_type == TYPE_NONE || return_type == TYPE_UNDEFINED) {
-        TData *table_function = get_data_ptr(context->functions, call->value);
-        AstNode *ast_function = find_function_node(context->program, call->value);
-
+        // analyzujeme vždy, i při explicitním typu
         ErrorCode err = ensure_function_analyzed(context, ast_function, table_function);
         if (err != ERR_OK) {
             return err;
         }
 
-        return_type = table_function->type;
+        if (return_type == TYPE_NONE || return_type == TYPE_UNDEFINED) {
+            return_type = table_function->type;
+        }
     }
 
     call->data_type = return_type;
