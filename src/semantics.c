@@ -13,7 +13,11 @@
 #include <stdlib.h>
 #include <string.h>
 
-// ===== STRUKTURY ====
+// ############################################################
+// #                                                          #
+// #                        STRUKTURY                         #
+// #                                                          #
+// ############################################################
 
 /**
  * @brief Struktura zásobníku rozsahů platnosti (tabulek symbolů)
@@ -59,7 +63,11 @@ static BuiltInInfo built_in_functions[] = {
     {"chr", TYPE_STRING, 1, (DataType[]){TYPE_INT}},
 };
 
-// ===== PROTOTYPY STATIC FUNKCÍ =====
+// ############################################################
+// #                                                          #
+// #                 PROTOTYPY STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
 
 /**
  * @brief Funkce, která slouží k najití vestavěné funkce (ty budou inicializované v poli)
@@ -263,6 +271,7 @@ static ErrorCode analyze_block(SemContext *context, AstNode *block);
  *
  * @param context Kontext sémantické analýzy
  * @param function Uzel AST reprezentující funkci
+ * @return Odpovídající chybový kód
  */
 static ErrorCode analyze_function(SemContext *context, AstNode *function);
 
@@ -306,7 +315,31 @@ static ErrorCode append_implicit_return(AstNode *last);
  */
 static ErrorCode function_return(AstNode *function);
 
-// ===== IMPLEMENTACE =====
+/**
+ * @brief Najde zadanou funkci podle jejího jména v AST
+ *
+ * @param program První uzel AST (AST_PROGRAM)
+ * @param key Jméno funkce
+ * @return Ukazatel na uzel obsahující funkci v AST, při selhání NULL
+ */
+static AstNode *find_function_node(AstNode *program, char *key);
+
+/**
+ * @brief Zajistí, že funkce byla, je nebo bude analyzována
+ *
+ * @param context Kontext sémantické analýzy
+ * @param ast_function Uzel AST dané funkce
+ * @param table_function Záznam v tabulce symbolů o dané funkci
+ * @return Odpovídající chybový kód
+ */
+static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_function, TData *table_function);
+
+// ############################################################
+// #                                                          #
+// #              IMPLEMENTACE STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
+
 static BuiltInInfo *find_builtin(char *name) {
     if (name == NULL) {
         return NULL;
@@ -748,8 +781,15 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
     }
 
     if (return_type == TYPE_NONE || return_type == TYPE_UNDEFINED) {
-        // TODO: návratový typ zatím neodvozený
-        return ERR_INTERNAL;
+        TData *table_function = get_data_ptr(context->functions, call->value);
+        AstNode *ast_function = find_function_node(context->program, call->value);
+
+        ErrorCode err = ensure_function_analyzed(context, ast_function, table_function);
+        if (err != ERR_OK) {
+            return err;
+        }
+
+        return_type = table_function->type;
     }
 
     call->data_type = return_type;
@@ -1295,6 +1335,58 @@ static ErrorCode function_return(AstNode *function) {
     return ERR_INTERNAL;
 }
 
+static AstNode *find_function_node(AstNode *program, char *key) {
+    if (program == NULL || key == NULL) {
+        return NULL;
+    }
+
+    for (AstNode *node = program->left; node != NULL; node = node->next) {
+        if (node->type == AST_FUNC && strcmp(node->value, key) == 0) {
+            return node;
+        }
+    }
+    return NULL;
+}
+
+static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_function, TData *table_function) {
+    if (ast_function == NULL || table_function == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    // funkce byla již analyzována
+    if (table_function->function_state == FUNC_DONE) {
+        return ERR_OK;
+    }
+
+    if (table_function->function_state == FUNC_IN_PROGRESS) {
+        // nacházíme se v rekurzi, ta vyžaduje explicitní návratový typ funkce
+        if (table_function->type == TYPE_NONE) {
+            return ERR_SEM_TYPE;
+        }
+
+        return ERR_OK;
+    }
+
+    // funkce ještě nebyla analyzována, takže ji zanalyzujeme
+    table_function->function_state = FUNC_IN_PROGRESS;
+    ErrorCode err = analyze_function(context, ast_function);
+
+    if (err != ERR_OK) {
+        return err;
+    }
+
+    table_function->type = ast_function->data_type;
+    table_function->function_state = FUNC_DONE;
+
+    return err;
+}
+
+// ############################################################
+// #                                                          #
+// #          IMPLEMENTACE JEDINÉ VEŘEJNÉ FUNKCE              #
+// #                                                          #
+// ############################################################
+
 ErrorCode sem_analyze(AstNode *program) {
     if (program == NULL || program->type != AST_PROGRAM) {
         return ERR_INTERNAL;
@@ -1314,7 +1406,9 @@ ErrorCode sem_analyze(AstNode *program) {
     // 2. průchod AST - analýza funkcí (parametrů a těl)
     if (err == ERR_OK) {
         for (AstNode *function = program->left; function != NULL; function = function->next) {
-            err = analyze_function(&context, function);
+            TData *table_function = get_data_ptr(context.functions, function->value);
+            err = ensure_function_analyzed(&context, function, table_function);
+
             if (err != ERR_OK) {
                 break;
             }

@@ -17,4 +17,5 @@
  * @return Odpovídající chybový kód
  */
 ErrorCode sem_analyze(AstNode *program);
+
 #endif
