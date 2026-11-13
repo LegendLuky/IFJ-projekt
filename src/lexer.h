@@ -1,6 +1,7 @@
 #ifndef LEXER_H
 #define LEXER_H
 #include "indent_stack.h"
+#include "symtable.h"
 #include "token.h"
 #include "token_queue.h"
 #include <stdbool.h>
@@ -23,8 +24,6 @@ typedef enum {
     INV_ML_STR_0,       /**< Neplatný víceřádkový string */
     INV_ML_STR_1,       /**< Neplatný víceřádkový string */
     INV_ML_STR_2,       /**< Neplatný víceřádkový string */
-    INV_ML_STR_3,       /**< Neplatný víceřádkový string */
-    INV_COMM,           /**< Neplatný komentář */
     MID_COMM,           /**< Uprostřed komentáře */
     MID_ML_COMM_0,      /**< Uprostřed blokového komentáře */
     MID_ML_COMM_1,      /**< Uprostřed blokového komentáře */
@@ -58,6 +57,7 @@ typedef enum {
     SEMICOLON,           /**< ; */
     ASSIGN,              /**< = */
     COMMA,               /**< , */
+    NOT,                 /**< ! */
     INDENT,              /**< odsazení */
     DEDENT,              /**< zpětné odsazení */
     L_ADD,               /**< + */
@@ -89,7 +89,9 @@ typedef struct Lexer {
     unsigned int indent_count;
     Indent_stack indent_stack;
     LL_Token_queue token_queue;
-
+    unsigned int lexem_size;
+    char *lexem;
+    TTable *keyword_table;
 } Lexer;
 
 Lexer *lexer_init();
