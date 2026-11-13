@@ -435,6 +435,10 @@ TData get_data(TTable *table, char *key, bool *was_successful) {
 }
 
 TData *get_data_ptr(TTable *table, char *key) {
+    if (table == NULL || key == NULL) {
+        return NULL;
+    }
+
     int index = search_symbol(table, key);
     if (index < 0) {
         return NULL;
