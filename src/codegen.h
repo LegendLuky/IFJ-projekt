@@ -17,7 +17,7 @@ void cg_generate_from_ast(AstNode *node);
 void cg_generate_header();
 
 /**
- * @brief Vygeneruje začátek hlavní funkce programu a inicializaci globálního/dočasného rámce
+ * @brief Vygeneruje začátek hlavní funkce programu a globální rámec
  */
 void cg_generate_main_start();
 
@@ -25,6 +25,21 @@ void cg_generate_main_start();
  * @brief Vygeneruje korektní ukončení programu
  */
 void cg_generate_main_end();
+
+/**
+ * @brief Vygeneruje konktext pro novou funkci
+ */
+void cg_generate_func_start();
+
+/**
+ * @brief Samostantý návrat z funkce 
+ */
+void cg_return();
+
+/**
+ * @brief Vygeneruje instrukci pro zavolání funkce podle návěstí 
+ */
+void cg_call(const char *func_name);
 
 /**
 * @brief Vypíše přímou celočíselnou konstantu
@@ -100,6 +115,11 @@ void cg_push_nil();
  * @brief Vyjme výsledek z vrcholu zásobníku a vloží ho do proměnné
  */
 void cg_pops_var(const char *var_name);
+
+/**
+ * @brief Vyjme nepotřebnou hodnotu z vrcholu zásobníku do globální proměnné
+ */
+void cg_pops_trash();
 
 /**
  * @brief Sečte dvě hodnoty na zásobníku

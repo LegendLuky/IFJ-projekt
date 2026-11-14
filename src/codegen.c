@@ -5,6 +5,7 @@
 
 void cg_generate_header() {
     printf(".IFJcode26\n");
+    printf("DEFVAR GF@$$trash\n");  //Pomocná proměnná pro nepotřebné hodnoty ze zásobníku 
     printf("JUMP $$main\n");
 }
 
@@ -18,6 +19,20 @@ void cg_generate_main_end() {
     printf("POPFRAME\n");
     printf("CLEARS\n");
     printf("EXIT int@0\n");
+}
+
+void cg_generate_func_start() {
+    printf("CREATEFRAME\n");
+    printf("PUSHFRAME\n");
+}
+
+void cg_return() {
+    printf("POPFRAME\n");
+    printf("RETURN\n");
+}
+
+void cg_call(const char *func_name) {
+    printf("CALL %s\n", func_name);
 }
 
 void cg_print_int(int value) {
@@ -80,6 +95,10 @@ void cg_push_nil() {
 // Vyjmutí výsledku výrazu ze zásobníku do cílové proměnné 
 void cg_pops_var(const char *var_name) {
     printf("POPS LF@%s\n", var_name);
+}
+
+void cg_pops_trash() {
+    printf("POPS GF@$$trash\n");
 }
 
 // Základní aritmetika 
@@ -186,14 +205,27 @@ void cg_generate_from_ast(AstNode *node) {
             cg_generate_main_end();
             break;
         case AST_FUNC:
-            // TODO: Dodělat generování klasické funkce
+            // Návěstí funkce 
+            cg_label(node->value);
 
+            cg_generate_func_start();
+
+            // Zpracování parametrů
+            if(node->left != NULL) {
+                cg_generate_from_ast(node->left);
+            }
+
+            // Tělo funkce
             if(node->right != NULL) {
                 cg_generate_from_ast(node->right);
             }
 
+            // Návrat z funkce 
+            cg_push_nil();
+            cg_return();
+
             break;
-        case AST_PARAM:     // TODO: Ověřit uložení parametru vůči novému lokálnímu / dočasnému rámci
+        case AST_PARAM:
             // Zanoření na konec seznamu
             if(node->next != NULL) {
                 cg_generate_from_ast(node->next);
@@ -256,6 +288,7 @@ void cg_generate_from_ast(AstNode *node) {
             // Konec if
             cg_label(label_end);
             break;
+            
         case AST_WHILE:
             // Návěstí pro skoky
             char label_start[32];
@@ -285,11 +318,20 @@ void cg_generate_from_ast(AstNode *node) {
             break;
 
         case AST_EXPR_STMT:
-            cg_generate_from_ast(node->left);
+            if(node->left != NULL) {
+                cg_generate_from_ast(node->left);
+                cg_pops_trash();
+            }
+
             break;
-        
         case AST_RETURN:
-            // TODO: Zpracování return
+            if(node->left != NULL) {
+                cg_generate_from_ast(node->left);
+            } else {
+                cg_push_nil();
+            }
+
+            cg_return();
             break;
 
         case AST_BINARY:
@@ -307,7 +349,13 @@ void cg_generate_from_ast(AstNode *node) {
                     cg_muls();
                     break;
                 case OP_DIV:
-                    //TODO: Rozdhodnutí mezi divs a idivs
+                    if(node->data_type == TYPE_INT) {   // Celočíselný výsledek zaokrouhlený k nule
+                        cg_idivs();
+                    } else if(node->data_type == TYPE_DOUBLE) { // Desetinný výsledek
+                        cg_divs();
+                    } else {
+                        cg_divs();
+                    }
                     break;
                 case OP_EQ:
                     cg_eqs();
@@ -335,8 +383,16 @@ void cg_generate_from_ast(AstNode *node) {
         
         case AST_UNARY:
             if(node->op == OP_UMINUS) {
+                if(node->data_type == TYPE_DOUBLE) {
+                    cg_push_double(0.0);
+                } else {
+                    cg_push_int(0);
+                }
+
                 cg_generate_from_ast(node->left);
-                //TODO: Vyřešit unární operaci na mínus
+                
+                // 0 - x = -x
+                cg_subs();
             }
             break;
 
@@ -366,7 +422,13 @@ void cg_generate_from_ast(AstNode *node) {
             break;
 
         case AST_CALL:
-            //TODO: Volání funkcí
+            AstNode *arg = node->left;
+            while(arg != NULL) {
+                cg_generate_from_ast(arg);
+                arg = arg->next;
+            }
+
+            cg_call(node->value);
             break;
 
         default:
