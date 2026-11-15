@@ -17,6 +17,11 @@ void cg_generate_from_ast(AstNode *node);
 void cg_generate_header();
 
 /**
+ * @brief Vygeneruje návěstí a těla všech vestavěných funkcí 
+ */
+void cg_generate_builtins();
+
+/**
  * @brief Vygeneruje začátek hlavní funkce programu a globální rámec
  */
 void cg_generate_main_start();

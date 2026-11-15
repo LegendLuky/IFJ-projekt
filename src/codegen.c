@@ -6,7 +6,172 @@
 void cg_generate_header() {
     printf(".IFJcode26\n");
     printf("DEFVAR GF@$$trash\n");  //Pomocná proměnná pro nepotřebné hodnoty ze zásobníku 
+    printf("DEFVAR GF@$$tmp1\n");
+    printf("DEFVAR GF@$$tmp2\n");
+    printf("DEFVAR GF@$$tmp3\n");
+    printf("DEFVAR GF@$$tmp4\n");
     printf("JUMP $$main\n");
+
+    cg_generate_builtins();
+}
+
+void cg_generate_builtins() {
+    // ** print(value: Any): Unit **
+    printf("LABEL print\n");
+    printf("POPS GF@$$tmp1\n");
+    printf("TYPE GF@$$tmp2 GF@$$tmp1\n");
+    printf("JUMPIFEQ $$print_unit GF@$$tmp2 string@nil\n");
+    printf("WRITE GF@$$tmp1\n");
+    printf("JUMP $$print_end\n");
+    printf("LABEL $$print_unit\n");
+    printf("WRITE string@()\n");
+    printf("LABEL $$print_end\n");
+    printf("PUSHS nil@nil\n");
+    printf("RETURN\n");
+
+    // ** readLine(): String **
+    printf("LABEL readLine\n");
+    printf("READ GF@$$tmp1 string\n");
+    printf("TYPE GF@$$tmp2 GF@$$tmp1\n");
+    printf("JUMPIFEQ $$readline_eof GF@$$tmp2 string@nil\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+    printf("LABEL $$readline_eof\n");
+    printf("PUSHS string@\n");
+    printf("RETURN\n");
+
+    // ** readInt(): Int **
+    printf("LABEL readInt\n");
+    printf("READ GF@$$tmp1 int\n");
+    printf("TYPE GF@$$tmp2 GF@$$tmp1\n");
+    printf("JUMPIFEQ $$readint_err GF@$$tmp2 string@nil\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+    printf("LABEL $$readint_err\n");
+    printf("PUSHS int@0\n");
+    printf("RETURN\n");
+
+    // ** readDouble(): Double **
+    printf("LABEL readDouble\n");
+    printf("READ GF@$$tmp1 float\n");
+    printf("TYPE GF@$$tmp2 GF@$$tmp1\n");
+    printf("JUMPIFEQ $$readdouble_err GF@$$tmp2 string@nil\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+    printf("LABEL $$readdouble_err\n");
+    printf("PUSHS float@0x0p+0\n");
+    printf("RETURN\n");
+
+    // ** toStr(value: Any): String **
+    printf("LABEL toStr\n");
+    printf("POPS GF@$$tmp1\n");
+    printf("TYPE GF@$$tmp2 GF@$$tmp1\n");
+
+    printf("JUMPIFEQ $$tostr_string GF@$$tmp2 string@string\n");
+    printf("JUMPIFEQ $$tostr_int GF@$$tmp2 string@int\n");
+    printf("JUMPIFEQ $$tostr_float GF@$$tmp2 string@float\n");
+    printf("PUSHS string@()\n");
+    printf("RETURN\n");
+
+    printf("LABEL $$tostr_string\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+
+    printf("LABEL $$tostr_int\n");
+    printf("INT2STR GF@$$tmp1 GF@$$tmp1\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+
+    printf("LABEL $$tostr_float\n");
+    printf("FLOAT2STR GF@$$tmp1 GF@$$tmp1\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+
+    // ** toInt(value: Double): Int **
+    printf("LABEL toInt\n");
+    printf("FLOAT2INTS\n");
+    printf("RETURN\n");
+
+    // ** strLength(value: String): Int **
+    printf("LABEL strLength\n");
+    printf("POPS GF@$$tmp1\n");
+    printf("STRLEN GF@$$tmp2 GF@$$tmp1\n");
+    printf("PUSHS GF@$$tmp2\n");
+    printf("RETURN\n");
+
+    // ** subStr(value: String, start: Int, end: Int): String **
+    printf("LABEL subStr\n");
+    printf("POPS GF@$$tmp3\n");     // end
+    printf("POPS GF@$$tmp2\n");     // start
+    printf("POPS GF@$$tmp1\n");     // value
+    printf("STRLEN GF@$$tmp4 GF@$$tmp1\n");
+
+    // Kontroly: 
+    // start < 0
+    printf("LT GF@$$trash GF@$$tmp2 int@0\n");
+    printf("JUMPIFEQ $$substr_err GF@$$trash bool@true\n");
+
+    // end < 0
+    printf("LT GF@$$trash GF@$$tmp3 int@0\n");
+    printf("JUMPIFEQ $$substr_err GF@$$trash bool@true\n");
+
+    // start > end
+    printf("GT GF@$$trash GF@$$tmp2 GF@$$tmp3\n");
+    printf("JUMPIFEQ $$substr_err GF@$$trash bool@true\n");
+
+    // start >= strLength(value)
+    printf("LT GF@$$trash GF@$$tmp2 GF@$$tmp4\n");
+    printf("NOT GF@$$trash GF@$$trash\n");
+    printf("JUMPIFEQ $$substr_err GF@$$trash bool@true\n");
+
+    //end > strLength(value)
+    printf("GT GF@$$trash GF@$$tmp3 GF@$$tmp4\n");
+    printf("JUMPIFEQ $$substr_err GF@$$trash bool@true\n");
+
+    printf("MOVE GF@$$tmp4 string@\n");
+
+    // Smyčka dokud je start menší jak end
+    printf("LABEL $$substr_loop\n");
+    printf("LT GF@$$trash GF@$$tmp2 GF@$$tmp3\n");  
+    printf("JUMPIFEQ $$substr_end GF@$$trash bool@false\n");
+
+    printf("GETCHAR GF@$$trash GF@$$tmp1 GF@$$tmp2\n");     // Získání symbolu v tmp1 na pozici tmp2
+    printf("CONCAT GF@$$tmp4 GF@$$tmp4 GF@$$trash\n");      // Přičtení symbolu do výsledného tmp4
+    printf("ADD GF@$$tmp2 GF@$$tmp2 int@1\n");              // Pozice tmp2 = tmp2 + 1
+    printf("JUMP $$substr_loop\n");                         // Skok na začátek smyčky
+
+    printf("LABEL $$substr_end\n");
+    printf("PUSHS GF@$$tmp4\n");
+    printf("RETURN\n");
+
+    printf("LABEL $$substr_err\n");
+    printf("EXIT int@40\n");
+
+    // ** ord(value: String, index: Int): Int **
+    printf("LABEL ord\n");
+    printf("POPS GF@$$tmp2\n");     // index
+    printf("POPS GF@$$tmp1\n");     // value
+    printf("STRLEN GF@$$tmp3 GF@$$tmp1\n");     // length
+
+    // Kontrola jestli je index v rozsahu 
+    printf("LT GF@$$trash GF@$$tmp2 int@0\n");
+    printf("JUMPIFEQ $$ord_err GF@$$trash bool@true\n");
+
+    printf("LT GF@$$trash GF@$$tmp2 GF@$$tmp3\n");
+    printf("JUMPIFEQ $$ord_err GF@$$trash bool@false\n");
+
+    printf("STRI2INT GF@$$tmp3 GF@$$tmp1 GF@$$tmp2\n");
+    printf("PUSHS GF@$$tmp3\n");
+    printf("RETURN\n");
+
+    printf("LABEL $$ord_err\n");
+    printf("PUSHS int@-1\n");
+    printf("RETURN\n");
+
+    // ** chr(code: Int): String **
+    printf("LABEL chr\n");
+    printf("INT2CHARS\n");
+    printf("RETURN\n");
 }
 
 void cg_generate_main_start() {
@@ -288,7 +453,7 @@ void cg_generate_from_ast(AstNode *node) {
             // Konec if
             cg_label(label_end);
             break;
-            
+
         case AST_WHILE:
             // Návěstí pro skoky
             char label_start[32];
