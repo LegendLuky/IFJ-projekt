@@ -152,6 +152,11 @@ void cg_divs();
 void cg_idivs();
 
 /**
+ * @brief Spojí dva řetězce z vrcholu zásobníku
+ */
+void cg_concats();
+
+/**
  * @brief Zjistí jestli se dvě hodnoty na zásobníku rovnají
  */
 void cg_eqs();

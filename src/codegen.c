@@ -212,6 +212,23 @@ void cg_print_string(const char *str) {
     printf("WRITE string@%s\n", str);
 }
 
+// Pomocná funkce pro výpis řetězce s escape pravidly 
+static void cg_print_escaped_string(const char *str) {
+    if(str == NULL) {
+        return;
+    }
+
+    for(size_t i = 0; str[i] != '\0'; i++) {
+        unsigned char c = (unsigned char)str[i];
+
+        if((c <= 32) || (c == 35) || (c == 92)) {
+            printf("\\%03d", c);
+        } else {
+            putchar(c);
+        }
+    }
+}
+
 void cg_print_var(const char *var_name) {
     printf("WRITE LF@%s\n", var_name);
 }
@@ -229,7 +246,9 @@ void cg_assign_double(const char *var_name, double value) {
 }
 
 void cg_assign_string(const char *var_name, const char *str) {
-    printf("MOVE LF@%s string@%s\n", var_name, str);
+    printf("MOVE LF@%s string@", var_name);
+    cg_print_escaped_string(str);
+    printf("\n");
 }
 
 void cg_assign_var(const char *target_var, const char *source_var) {
@@ -246,7 +265,9 @@ void cg_push_double(double value) {
 }
 
 void cg_push_string(const char *str) {
-    printf("PUSHS string@%s\n", str);
+    printf("PUSHS string@");
+    cg_print_escaped_string(str);
+    printf("\n");
 }
 
 void cg_push_var(const char *var_name) {
@@ -285,6 +306,13 @@ void cg_divs() {
 
 void cg_idivs() {
     printf("IDIVS\n");
+}
+
+void cg_concats() {
+    printf("POPS GF@$$tmp2\n");     // Druhý řetězec
+    printf("POPS GF@$$tmp1\n");     // První řetězec
+    printf("CONCAT GF@$$tmp1 GF@$$tmp1 GF@$$tmp2\n");
+    printf("PUSHS GF@$$tmp1\n");
 }
 
 // Relační operátory
@@ -505,8 +533,13 @@ void cg_generate_from_ast(AstNode *node) {
 
             switch(node->op) {
                 case OP_ADD:
-                    cg_adds();
+                    if(node->data_type == TYPE_STRING) {
+                        cg_concats();
+                    } else {
+                        cg_adds();
+                    }
                     break;
+
                 case OP_SUB:
                     cg_subs();
                     break;
@@ -522,6 +555,7 @@ void cg_generate_from_ast(AstNode *node) {
                         cg_divs();
                     }
                     break;
+
                 case OP_EQ:
                     cg_eqs();
                     break;
