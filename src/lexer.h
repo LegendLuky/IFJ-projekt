@@ -17,6 +17,8 @@ typedef enum {
     INV_DOUBLE_0,       /**< Neplatný double */
     INV_DOUBLE_1,       /**< Neplatný double */
     INV_DOUBLE_2,       /**< Neplatný double */
+    INV_DOUBLE_3,       /**< Neplatný double */
+    INV_DOUBLE_4,       /**< Neplatný double */
     INV_STR_0,          /**< Neplatný string */
     INV_STR_1,          /**< Neplatný string */
     INV_STR_2,          /**< Neplatný string */
@@ -30,6 +32,8 @@ typedef enum {
     MID_ML_COMM_2,      /**< Uprostřed blokového komentáře */
     MID_ML_COMM_3,      /**< Uprostřed blokového komentáře */
     ONLY_WS,            /**< Pouze bílé znaky */
+    ONLY_WS_1,          /**< Pouze bílé znaky */
+    ONLY_WS_2,          /**< Pouze bílé znaky */
     EMPTY_LINE,         /**< Prázdný řádek */
     NON_EMPTY_LINE_INV, /**< Neplatný neprázdný řádek */
     INV_MAIN_ANNOT_0,   /** Neplatná main anotace */
@@ -51,25 +55,13 @@ typedef enum {
     NO_TOKEN_2,          /**< Žádný token */
     VALID_ANNOT_MAIN,    /**< Validní main anotace */
     DOT,                 /**< . */
-    LBRACKET,            /**< ( */
-    RBRACKET,            /**< ) */
-    COLON,               /**< : */
-    SEMICOLON,           /**< ; */
     ASSIGN,              /**< = */
-    COMMA,               /**< , */
     NOT,                 /**< ! */
     INDENT,              /**< odsazení */
     DEDENT,              /**< zpětné odsazení */
-    L_ADD,               /**< + */
-    L_SUB,               /**< - */
-    L_MUL,               /**< * */
     L_DIV,               /**< / */
-    L_EQ,                /**< == */
-    L_NEQ,               /**< != */
     L_LT,                /**< < */
     L_GT,                /**< > */
-    L_LTE,               /**< <= */
-    L_GTE,               /**< >= */
     L_EOL,               /**< Konec řádku */
     L_EOF,               /**<  Konec souboru */
     L_EOL_EOF,           /**< Konec řádku a souboru zároveň  */
@@ -84,8 +76,8 @@ typedef struct Lexer {
     bool tab_on_start;
     bool contains_eol;
     unsigned int line;
-    unsigned int comment_depth;
-    unsigned int bracket_depth;
+    int comment_depth;
+    int bracket_depth;
     unsigned int indent_count;
     Indent_stack indent_stack;
     LL_Token_queue token_queue;
@@ -103,5 +95,13 @@ Lexer *lexer_init();
 Token get_next_token(Lexer *lexer);
 
 int append_char(char **str, char to_be_appended, unsigned int *str_size);
+
+void lexer_cleanup(Lexer **lexer_addr);
+
+Token create_token(TokenType type, char *value, unsigned int line);
+
+TokenType which_keyword(char *str);
+
+bool is_valid_escape_sequence(char input, char *resolved);
 
 #endif
