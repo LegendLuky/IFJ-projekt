@@ -2,7 +2,7 @@ CC = gcc
 CFLAGS = -Wall -Wextra -Werror -pedantic -std=c11 -Isrc
 
 TARGET = ifj26
-SRCS = src/main.c src/parser.c src/expression_parser.c
+SRCS = src/main.c src/parser.c src/expression_parser.c src/lexer.c src/ast.c src/indent_stack.c  src/symtable.c src/temp_hash.c src/token_queue.c
 OBJS = $(SRCS:.c=.o)
 
 TEST_TARGET = test_parser

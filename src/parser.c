@@ -11,12 +11,14 @@
 #include "token.h"
 #include "expression_parser.h"
 #include "error.h"
+#include "lexer.h"
 
 #include <stdio.h>
 #include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
+static Lexer *current_lexer = NULL;
 
 // Globální proměnná pro uchování aktuálně zpracovávaného tokenu
 static Token current_token;
@@ -61,9 +63,11 @@ static Token peek_next_token(void);
 
 
 // Hlavní vstupní funkce parseru
-ErrorCode parse(AstNode **out_ast) {
+ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
     lexer_error = ERR_OK;
     is_token_peeked = false;
+
+    current_lexer = lexer;
 
     current_token = parse_get_next_token();
 
@@ -1022,7 +1026,7 @@ Token parse_get_next_token(void) {
     }
 
     // Jinak zavoláme klasicky o nový token přímo lexer
-    Token token = get_next_token();
+    Token token = get_next_token(current_lexer);
     
     // Kontrola zda lexer nevyhodil chybový token
     if (token.type == TOKEN_ERROR) {
