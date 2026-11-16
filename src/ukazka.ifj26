@@ -1,0 +1,281 @@
+// =====================================================================
+// Ukazkovy program v jazyce IFJ26 (zakladni zadani, bez rozsireni)
+// Cil: projit co nejvic lexikalnich konstrukci, a pritom zustat platny
+// =====================================================================
+
+/* blokovy komentar pred prologem
+   pres vice radku */
+
+/* a /* vnoreny */ komentar */
+
+import ifj26.*
+
+// --- jednoradkove funkce ---------------------------------------------
+
+def average(a: Double, b: Double): Double = (a + b) / 2.0
+
+def half(x: Double): Double = x / 2
+
+def twice(n: Int): Int = n * 2
+
+// --- faktorial (iterativne) ------------------------------------------
+
+def factorial(n: Int): Int =
+  var result = 1
+  var i: Int = n // uvedeni typu je nepovinne
+  while i > 1 do
+    result = result * i
+    i = i - 1
+  result // posledni vyraz urcuje navratovou hodnotu
+
+// --- Fibonacci (rekurze => navratovy typ musi byt uveden) -------------
+
+def fib(n: Int): Int =
+  if n < 2 then
+    return n
+  else
+    val a = n - 1
+    val b = n - 2
+    val x = fib(a)
+    val y = fib(b)
+    return x + y
+
+// --- nejvetsi spolecny delitel ---------------------------------------
+
+def gcd(a: Int, b: Int): Int =
+  var x = a
+  var y = b
+  while y != 0 do
+    val t = y
+    y = x - (x / y) * y
+    x = t
+  x
+
+// --- prvociselnost (bez Boolean, vracime 1 nebo 0) --------------------
+
+def isPrime(n: Int): Int =
+  if n < 2 then
+    return 0
+  else
+    ()
+  var d = 2
+  while d * d <= n do
+    if n - (n / d) * d == 0 then
+      return 0
+    else
+      ()
+    d = d + 1
+  1
+
+// --- retezce: opakovani a konkatenace ---------------------------------
+
+def repeat(s: String, n: Int): String =
+  var result = ""
+  var i = 0
+  while i < n do
+    result = result + s
+    i = i + 1
+  result
+
+def shout(s: String): String = s + "!"
+
+// --- vetveni: vsechny relacni operatory -------------------------------
+
+def describe(x: Int): Unit =
+  if x < 0 then
+    print("negative")
+  else
+    if x == 0 then
+      print("zero")
+    else
+      if x >= 100 then
+        print("huge")
+      else
+        if x > 10 then
+          print("big")
+        else
+          if x <= 10 then
+            print("small")
+          else
+            ()
+
+// --- hluboke vnoreni bloku (vic DEDENTu najednou) ---------------------
+
+def nested(n: Int): Int =
+  var total = 0
+  var i = 0
+  while i < n do
+    var j = 0
+    while j < i do
+      if j != 3 then
+        total = total + j
+      else
+        total = total - 1
+      j = j + 1
+    i = i + 1
+  total
+
+// --- cisla: vsechny druhy literalu ------------------------------------
+
+def numbers(): Unit =
+  val zero = 0
+  val one = 1
+  val big = 1_000_000
+  val tiny = 1_0_0
+  val dZero = 0.0
+  val pi = 3.14159
+  val half1 = .5
+  val sci = 1e3
+  val sciUpper = 2E3
+  val sciPlus = 1.5e+3
+  val sciMinus = 1.5E-3
+  val noInt = .25e2
+  val zeroExp = 0e0
+  val grouped = 1_000.5
+  val suffixLower = 2.5d
+  val suffixUpper = 3e2D
+  val expUnderscore = 1e1_0
+  val negative = -42
+  val negDouble = -0.5
+  val sum = zero + one + big + tiny
+  val mixed = 1.5 * 2 + .5 - 1e1 / 4
+  val s1 = toStr(sum)
+  val s2 = toStr(mixed)
+  val s3 = toStr(dZero)
+  print(s1)
+  print(" ")
+  print(s2)
+  print(" ")
+  print(s3)
+  print("\n")
+
+// --- retezce: escape sekvence, prazdne, viceradkove -------------------
+
+def strings(): Unit =
+  val empty = ""
+  val plain = "hello world"
+  val newline = "line1\nline2"
+  val tab = "a\tb"
+  val cr = "x\ry"
+  val backslash = "back\\slash"
+  val quote = "say \"hi\""
+  val all = "\\ \" \n \r \t"
+  val trick = "// neni komentar a /* ani tohle */"
+  val symbols = "#$%&'()*+,-./:;<=>?@[]^_`{|}~"
+  val poem = """Roses are red,
+  violets are blue,
+  \n tady se escape nevyhodnocuje a "uvozovky" jsou v pohode
+"""
+  print(empty)
+  print(plain)
+  print(newline)
+  print(tab)
+  print(cr)
+  print(backslash)
+  print(quote)
+  print(all)
+  print(trick)
+  print(symbols)
+  print(poem)
+
+// --- komentare vsude ---------------------------------------------------
+
+def comments(): Unit =
+  val a = 1 /* mezi tokeny */ + /* a znovu */ 2
+  val b = 3 // konec radku
+  /* cely radek je komentar */
+  // a tady taky
+      // odsazeni komentare je libovolne
+  val c = a * b /* vnoreny /* komentar */ uvnitr */ + 1
+  /*
+     viceradkovy komentar
+     mezi prikazy
+  */
+  val d = c - 1; val e = d + 1 // dva prikazy na jednom radku
+  ()
+
+// --- stredniky a viceradkove zavorky -----------------------------------
+
+def separators(): Unit =
+  var p = 1; var q = 2; p = p + q
+  val text = "abcdef"
+  val head = subStr(
+    text,
+    0,
+    3,
+    )
+  val len = strLength(text)
+  val code = ord(text, 0)
+  val ch = chr(code)
+  val lenStr = toStr(len)
+  print(head)
+  print(ch)
+  print(lenStr)
+  ()
+
+// --- zpetna kompatibilita s vyrazy: priorita a zavorky -----------------
+
+def expressions(): Int =
+  val a = 2 * (3 + 4) - 10 / 5
+  val b = -a + - (a - 1)
+  val c = (((1 + 2) * 3) - 4) / 5
+  val d = a - -b
+  val e = a * -b
+  c + d - e
+
+// --- Unit jako hodnota --------------------------------------------------
+
+def unitValues(): Unit =
+  val nothing: Unit = ()
+  var other: Unit = ()
+  other = nothing
+  other
+
+// --- hlavni funkce -----------------------------------------------------
+
+@main
+def run(): Unit =
+  val fact = factorial(10)
+  val f = fib(10)
+  val g = gcd(48, 18)
+  val p = isPrime(97)
+  val avg = average(1.5, 2.5)
+  val h = half(9.0)
+  val t = twice(21)
+  val line = repeat("=-", 20)
+  val loud = shout("hotovo")
+  print(line)
+  print("\n")
+  describe(-5)
+  describe(0)
+  describe(7)
+  describe(50)
+  describe(500)
+  print("\n")
+  numbers()
+  strings()
+  comments()
+  separators()
+  val x = expressions()
+  val n = nested(10)
+  unitValues()
+  val sFact = toStr(fact)
+  val sFib = toStr(f)
+  val sGcd = toStr(g)
+  val sPrime = toStr(p)
+  val sAvg = toStr(avg)
+  val sHalf = toStr(h)
+  val sTwice = toStr(t)
+  val sExpr = toStr(x)
+  val sNested = toStr(n)
+  print(sFact)
+  print(sFib)
+  print(sGcd)
+  print(sPrime)
+  print(sAvg)
+  print(sHalf)
+  print(sTwice)
+  print(sExpr)
+  print(sNested)
+  print(loud)
+  print("\n")
