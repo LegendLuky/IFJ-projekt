@@ -1,3 +1,10 @@
+/**
+ * @file parser.h
+ *
+ * @brief Hlavičkový soubor syntaktického analyzátoru
+ * @author Ondřej Švorčík (xsvorco00)
+ */
+
 #ifndef PARSER_H
 #define PARSER_H
 

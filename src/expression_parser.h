@@ -1,3 +1,10 @@
+/**
+ * @file expression_parser.h
+ *
+ * @brief Hlavičkový soubor precedenčního syntaktického analyzátoru výrazů
+ * @author Ondřej Švorčík (xsvorco00)
+ */
+
 #ifndef EXPRESSION_PARSER_H
 #define EXPRESSION_PARSER_H
 
