@@ -36,6 +36,7 @@ typedef enum {
     // Operátory a oddělovače
     TOKEN_MAIN,      /**< Speciální anotace "@main" pro hlavní funkci */
     TOKEN_DOT,       /**< Tečka "." pro import balíčku */
+    TOKEN_NOT,       /**< Vykřičník "!" pro negaci výrazu */
     TOKEN_LBRACKET,  /**< Otevírací závorka */
     TOKEN_RBRACKET,  /**< Uzavírací závorka */
     TOKEN_COLON,     /**< Dvojtečka ":" pro určení typu */
@@ -65,9 +66,10 @@ typedef enum {
     // Chybové stavy z lexeru
     TOKEN_ERROR,
     INDENT_ERROR,
+    INTERNAL_ERROR,
 
     // Interní token pouze pro precedenční parser
-    TOKEN_SUB_UNARY /**< Unární operace minus */
+    TOKEN_SUB_UNARY, /**< Unární operace minus */
 } TokenType;
 
 /**
