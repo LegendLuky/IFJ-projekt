@@ -1,5 +1,5 @@
 CC = gcc
-CFLAGS = -Wall -Wextra -Werror -pedantic -std=c11
+CFLAGS = -Wall -Wextra -Werror -pedantic -std=c11 -Isrc
 
 TARGET = ifj26
 SRCS = src/main.c src/parser.c src/expression_parser.c
