@@ -1,0 +1,948 @@
+#include "lexer.h"
+#include "ast.h"
+#include "error.h"
+#include "symtable.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int append_char(char **str, char to_be_appended, unsigned int *str_size) {
+    unsigned int current_len = strlen(*str);
+    if (current_len >= *str_size - 1) {
+        char *temp = realloc(*str, *str_size + 10);
+        if (temp == NULL) {
+            return ERR_INTERNAL;
+        }
+        *str = temp;
+        *str_size += 10;
+    }
+
+    (*str)[current_len] = to_be_appended;
+    (*str)[current_len + 1] = '\0';
+    return ERR_OK;
+}
+
+Lexer *lexer_init() {
+    Lexer *lexer = calloc(1, sizeof(Lexer));
+
+    if (lexer == NULL) {
+        return NULL;
+    }
+    lexer->lexem_size = 51;
+    lexer->line_empty = true;
+    lexer->line = 1;
+
+    if (indent_push(0, &(lexer->indent_stack)) != ERR_OK) {
+        free(lexer);
+        return NULL;
+    }
+
+    lexer->lexem = calloc(lexer->lexem_size, sizeof(char));
+    if (lexer->lexem == NULL) {
+        indent_stack_cleanup(&(lexer->indent_stack));
+        free(lexer);
+        return NULL;
+    }
+
+    lexer->keyword_table = table_ctor(30);
+    if (lexer->keyword_table == NULL) {
+        indent_stack_cleanup(&(lexer->indent_stack));
+        free(lexer->lexem);
+        free(lexer);
+        return NULL;
+    }
+
+    char *keywords[14] = {"def",    "do",     "Double", "else", "if",  "import", "Int",
+                          "return", "String", "then",   "Unit", "val", "var",    "while"};
+    unsigned const int keyword_count = sizeof(keywords) / sizeof(keywords[0]);
+    for (unsigned int i = 0; i < keyword_count; i++) {
+        int check = insert_variable(&(lexer->keyword_table), keywords[i], TYPE_STRING, false);
+        if (check < TABLE_OK) {
+            indent_stack_cleanup(&(lexer->indent_stack));
+            free(lexer->lexem);
+            table_dtor(&(lexer->keyword_table));
+            free(lexer);
+            return NULL;
+        }
+    }
+
+    return lexer;
+}
+
+void lexer_cleanup(Lexer **lexer_addr) {
+    if (lexer_addr == NULL || *lexer_addr == NULL) {
+        return;
+    }
+
+    Lexer *lexer = *lexer_addr;
+    indent_stack_cleanup(&(lexer->indent_stack));
+    free(lexer->lexem);
+    lexer->lexem = NULL;
+    table_dtor(&(lexer->keyword_table));
+    free(lexer);
+    *lexer_addr = NULL;
+}
+
+Token create_token(TokenType type, char *value, unsigned int line) {
+    Token token;
+    token.type = type;
+    if (value == NULL) {
+        token.value = NULL;
+    } else {
+        token.value = strdup(value);
+        if (token.value == NULL) {
+            token.type = TOKEN_ERROR;
+        }
+    }
+    token.line = line;
+    return token;
+}
+
+TokenType which_keyword(char *str) {
+    switch (str[0]) {
+    case 'd':
+        switch (str[1]) {
+        case 'e':
+            return TOKEN_DEF;
+        case 'o':
+            return TOKEN_DO;
+        }
+        break;
+    case 'D':
+        return TOKEN_DOUBLE;
+    case 'e':
+        return TOKEN_ELSE;
+    case 'i':
+        switch (str[1]) {
+        case 'f':
+            return TOKEN_IF;
+        case 'm':
+            return TOKEN_IMPORT;
+        }
+        break;
+    case 'I':
+        return TOKEN_INT;
+    case 'r':
+        return TOKEN_RETURN;
+    case 'S':
+        return TOKEN_STRING;
+    case 't':
+        return TOKEN_THEN;
+    case 'U':
+        return TOKEN_UNIT;
+    case 'v':
+
+        switch (str[2]) {
+        case 'l':
+            return TOKEN_VAL;
+        case 'r':
+            return TOKEN_VAR;
+        }
+        break;
+    case 'w':
+        return TOKEN_WHILE;
+    default:
+        return INTERNAL_ERROR;
+    }
+    return INTERNAL_ERROR;
+}
+
+bool is_valid_escape_sequence(char input, char *resolved) {
+
+    switch (input) {
+    case 'n':
+        *resolved = '\n';
+        return true;
+    case 't':
+        *resolved = '\t';
+        return true;
+    case 'r':
+        *resolved = '\r';
+        return true;
+    case '\\':
+        *resolved = '\\';
+        return true;
+    case '"':
+        *resolved = '"';
+        return true;
+    default:
+        return false;
+    }
+}
+
+Token get_next_token(Lexer *lexer) {
+    if (lexer == NULL) {
+        return create_token(INTERNAL_ERROR, NULL, 0);
+    }
+
+    while (true) {
+        int input = getchar();
+        int check = ERR_OK;
+        switch (lexer->state) {
+        case START:
+            lexer->lexem[0] = '\0';
+
+            if (lexer->line_empty && input != '/' && input != ' ' && input != '\t' && input != '\n' && input != EOF) {
+                // první token na řádku: nejdřív vyhodnotíme odsazení
+                lexer->line_empty = false;
+                ungetc(input, stdin);
+                lexer->state = NON_EMPTY_LINE_INV;
+                break;
+            }
+
+            switch (input) {
+            case '\t':
+                if (lexer->line_empty) {
+                    lexer->tab_on_start = true;
+                    lexer->state = EMPTY_LINE;
+                }
+                break;
+            case ' ':
+                if (lexer->line_empty) {
+                    lexer->indent_count++;
+                    lexer->state = EMPTY_LINE;
+                }
+                break;
+            case '_':
+                lexer->state = INV_ID;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                break;
+            case '0':
+                lexer->state = VALID_INT_ZERO;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                break;
+            case '.':
+                lexer->state = DOT;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                break;
+            case '@':
+                lexer->state = INV_MAIN_ANNOT_0;
+                break;
+            case '"':
+                lexer->state = INV_STR_0;
+                break;
+            case '\n':
+                lexer->state = L_EOL;
+                break;
+            case EOF:
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = L_EOF;
+                break;
+            case ';':
+                return create_token(TOKEN_SEMICOLON, NULL, lexer->line);
+
+            case ':':
+                return create_token(TOKEN_COLON, NULL, lexer->line);
+
+            case ',':
+                return create_token(TOKEN_COMMA, NULL, lexer->line);
+
+            case '(':
+                lexer->bracket_depth++;
+                return create_token(TOKEN_LBRACKET, NULL, lexer->line);
+
+            case ')':
+                if (lexer->bracket_depth > 0) {
+                    lexer->bracket_depth--;
+                }
+                return create_token(TOKEN_RBRACKET, NULL, lexer->line);
+
+            case '+':
+                return create_token(TOKEN_ADD, NULL, lexer->line);
+
+            case '-':
+                return create_token(TOKEN_SUB, NULL, lexer->line);
+
+            case '*':
+                return create_token(TOKEN_MUL, NULL, lexer->line);
+
+            case '/':
+                lexer->state = L_DIV;
+                break;
+            case '=':
+                lexer->state = ASSIGN;
+                break;
+            case '!':
+                lexer->state = NOT;
+                break;
+            case '<':
+                lexer->state = L_LT;
+                break;
+            case '>':
+                lexer->state = L_GT;
+                break;
+            default:
+                if (('a' <= input && input <= 'z') || ('A' <= input && input <= 'Z')) {
+                    lexer->state = VALID_ID;
+                    check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                    if (check != ERR_OK) {
+                        return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                    }
+                } else if ('1' <= input && input <= '9') {
+                    lexer->state = VALID_INT;
+                    check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                    if (check != ERR_OK) {
+                        return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                    }
+                } else {
+                    // pokud jsme došli až sem, neexistuje pro daný vstup přechod a tudíž se jedná o nepodporvaný znak
+                    return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                }
+                break;
+            }
+
+            break;
+
+        case L_EOF:
+            return create_token(TOKEN_EOF, NULL, lexer->line);
+        case L_EOL:
+            lexer->line++;
+            lexer->state = START;
+            lexer->tab_on_start = false;
+            lexer->indent_count = 0;
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            if (!(lexer->line_empty) && lexer->bracket_depth == 0) {
+                lexer->line_empty = true;
+                return create_token(TOKEN_EOL, NULL, lexer->line);
+            }
+            lexer->line_empty = true;
+
+            break;
+        case L_EOL_EOF:
+            if (lexer->line_empty) {
+                return create_token(TOKEN_EOF, NULL, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = L_EOF;
+                return create_token(TOKEN_EOL, NULL, lexer->line);
+            }
+            break;
+        case ASSIGN:
+            lexer->state = START;
+            if (input == '=') {
+                return create_token(TOKEN_EQ, NULL, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                return create_token(TOKEN_ASSIGN, NULL, lexer->line);
+            }
+        case INDENT:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            indent_push(lexer->indent_count, &(lexer->indent_stack));
+            lexer->indent_count = 0;
+            lexer->state = START;
+            return create_token(TOKEN_INDENT, NULL, lexer->line);
+        case DEDENT:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            Token dedent = create_token(TOKEN_DEDENT, NULL, lexer->line);
+            while (lexer->indent_count < lexer->indent_stack.top->value) {
+                indent_pop(&(lexer->indent_stack));
+                token_enqueue(dedent, &(lexer->token_queue));
+            }
+            if (lexer->indent_count > lexer->indent_stack.top->value) {
+                // poklud jsme nyní na vrcholu zásobníku narazili na menší odsazení než je aktuální, jedná se o
+                // uzavírání bloku, který nebyl nikdy otevřen
+                return create_token(INDENT_ERROR, NULL, lexer->line);
+            }
+
+            if (lexer->token_queue.first == lexer->token_queue.last) { // pokud jsme vrátili pouze jedno odsazení
+                lexer->state = START;
+                token_dequeue(&(lexer->token_queue));
+                return create_token(TOKEN_DEDENT, NULL, lexer->line);
+            } else {
+                lexer->state = MULTIPLE_TOKEN;
+            }
+
+            lexer->indent_count = 0;
+            break;
+        case L_DIV:
+            if (input == '/') {
+                lexer->state = MID_COMM;
+            } else if (input == '*') {
+                lexer->comment_depth++;
+                lexer->state = MID_ML_COMM_0;
+            } else {
+                lexer->line_empty = false;
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_DIV, NULL, lexer->line);
+            }
+            break;
+        case NOT:
+            lexer->state = START;
+            if (input == '=') {
+                return create_token(TOKEN_NEQ, NULL, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                return create_token(TOKEN_NOT, NULL, lexer->line);
+            }
+        case L_LT:
+            lexer->state = START;
+            if (input == '=') {
+                return create_token(TOKEN_LTE, NULL, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                return create_token(TOKEN_LT, NULL, lexer->line);
+            }
+        case L_GT:
+            lexer->state = START;
+            if (input == '=') {
+                return create_token(TOKEN_GTE, NULL, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                return create_token(TOKEN_GT, NULL, lexer->line);
+            }
+        case INV_MAIN_ANNOT_0:
+            if (input == 'm') {
+                lexer->state = INV_MAIN_ANNOT_1;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+
+            break;
+        case INV_MAIN_ANNOT_1:
+            if (input == 'a') {
+                lexer->state = INV_MAIN_ANNOT_2;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_MAIN_ANNOT_2:
+            if (input == 'i') {
+                lexer->state = INV_MAIN_ANNOT_3;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_MAIN_ANNOT_3:
+            if (input == 'n') {
+                lexer->state = VALID_ANNOT_MAIN;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_ANNOT_MAIN:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            lexer->state = START;
+            return create_token(TOKEN_MAIN, lexer->lexem, lexer->line);
+            break;
+        case INV_ID:
+            if (('a' <= input && input <= 'z') || ('A' <= input && input <= 'Z') || ('0' <= input && input <= '9')) {
+                lexer->state = VALID_ID;
+            } else if (input != '_') {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_ID:
+            if (('a' <= input && input <= 'z') || ('A' <= input && input <= 'Z') || ('0' <= input && input <= '9') ||
+                (input == '_')) {
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else {
+                // pokud pro daný vstupní znuk neexistuje přechod
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+
+                TokenType type;
+                int is_keyword =
+                    search_symbol(lexer->keyword_table, lexer->lexem); // zjistíme zda se jedná o klíčové slovo
+
+                if (is_keyword == TABLE_ERR_INVALID_ARG) {
+                    type = INTERNAL_ERROR;
+                } else if (is_keyword == TABLE_ERR_NOT_FOUND) {
+                    type = TOKEN_IDENTIFIER;
+                } else {
+                    type = which_keyword(lexer->lexem); // pokud se jedná o klíčové slovo, vyhodnotíme konkrétní typ
+                }
+
+                lexer->state = START;
+                return create_token(type, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_NUM:
+
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_INT;
+            } else if (input != '_') {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_INT:
+
+            if (input == '_') {
+                lexer->state = INV_NUM;
+            } else if (input == '.') {
+                lexer->state = INV_DOUBLE_0;
+            } else if (input == 'e' || input == 'E') {
+                lexer->state = INV_DOUBLE_1;
+            } else if (!('0' <= input && input <= '9')) {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_INT_LITERAL, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_INT_ZERO:
+            if (input == '.') {
+                lexer->state = INV_DOUBLE_0;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else if (input == 'e' || input == 'E') {
+                lexer->state = INV_DOUBLE_1;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            } else if (('0' <= input && input <= '9') || input == '_') {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_INT_LITERAL, lexer->lexem, lexer->line);
+            }
+            break;
+        case DOT:
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE;
+            } else {
+                ungetc(input, stdin);
+                lexer->state = START;
+                return create_token(TOKEN_DOT, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_DOUBLE:
+            if (input == '_') {
+                lexer->state = INV_DOUBLE_3;
+            } else if (input == 'e' || input == 'E') {
+                lexer->state = INV_DOUBLE_1;
+            } else if (input == 'd' || input == 'D') {
+                lexer->state = VALID_DOUBLE_SUFFIX;
+            } else if (!('0' <= input && input <= '9')) {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_DOUBLE_LITERAL, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_DOUBLE_3:
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE;
+            } else if (input != '_') {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_DOUBLE_4:
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE_EXP;
+            } else if (input != '_') {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_DOUBLE_0:
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE;
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_DOUBLE_1:
+            if (input == '-' || input == '+') {
+                lexer->state = INV_DOUBLE_2;
+            } else if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE_EXP;
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case INV_DOUBLE_2:
+            if ('0' <= input && input <= '9') {
+                lexer->state = VALID_DOUBLE_EXP;
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_DOUBLE_EXP:
+            if (input == '_') {
+                lexer->state = INV_DOUBLE_3;
+            } else if (input == 'd' || input == 'D') {
+                lexer->state = VALID_DOUBLE_SUFFIX;
+            } else if (!(('0' <= input && input <= '9') || (input == '_'))) {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_DOUBLE_LITERAL, lexer->lexem, lexer->line);
+            }
+            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+            if (check != ERR_OK) {
+                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case VALID_DOUBLE_SUFFIX:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            lexer->state = START;
+            return create_token(TOKEN_DOUBLE_LITERAL, lexer->lexem, lexer->line);
+
+        case INV_STR_0:
+            if (input == '"') {
+                lexer->state = VALID_EMPTY_STRING;
+            } else if (input == '\\') {
+                lexer->state = INV_STR_2;
+            } else if (input == '\n' || input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else {
+                lexer->state = INV_STR_1;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+
+        case VALID_EMPTY_STRING:
+            if (input == '"') {
+                lexer->state = INV_ML_STR_0;
+            } else {
+                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                lexer->state = START;
+                return create_token(TOKEN_STRING_LITERAL, lexer->lexem, lexer->line);
+            }
+            break;
+
+        case INV_ML_STR_0:
+            if (input == '"') {
+                lexer->state = INV_ML_STR_1;
+            } else {
+                if (input == '\n') {
+                    lexer->line++;
+                }
+                if (input == EOF) {
+                    return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+        case INV_ML_STR_1:
+            if (input == '"') {
+                lexer->state = INV_ML_STR_2;
+            } else {
+                lexer->state = INV_ML_STR_0;
+                if (input == '\n') {
+                    lexer->line++;
+                }
+                if (input == EOF) {
+                    return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+        case INV_ML_STR_2:
+            if (input == '"') {
+                lexer->state = VALID_ML_STR;
+            } else {
+                lexer->state = INV_ML_STR_0;
+                if (input == '\n') {
+                    lexer->line++;
+                }
+                if (input == EOF) {
+                    return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+        case VALID_ML_STR:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            lexer->state = START;
+            return create_token(TOKEN_STRING_LITERAL, lexer->lexem, lexer->line);
+        case INV_STR_2: {
+            char resolved;
+            bool valid = is_valid_escape_sequence(input, &resolved);
+            if (valid) {
+                lexer->state = INV_STR_3;
+                check = append_char(&(lexer->lexem), resolved, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        }
+        case INV_STR_3:
+            if (input == '"') {
+                lexer->state = VALID_STR;
+            } else if (input == '\\') {
+                lexer->state = INV_STR_2;
+            } else if (input == '\n' || input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else {
+                lexer->state = INV_STR_1;
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+        case INV_STR_1:
+            if (input == '"') {
+                lexer->state = VALID_STR;
+            } else if (input == '\\') {
+                lexer->state = INV_STR_2;
+            } else if (input == '\n' || input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else {
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+            }
+            break;
+
+        case VALID_STR:
+            ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+            lexer->state = START;
+            return create_token(TOKEN_STRING_LITERAL, lexer->lexem, lexer->line);
+            break;
+
+        case MID_COMM:
+            if (input == '\n') {
+                lexer->state = L_EOL;
+            } else if (input == EOF) {
+                ungetc(input, stdin);
+                lexer->state = L_EOF;
+            }
+            break;
+        case MID_ML_COMM_0:
+            if (input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else if (input == '\n') {
+                lexer->line++;
+                lexer->contains_eol = true;
+            } else if (input == '/') {
+                lexer->state = MID_ML_COMM_1;
+            } else if (input == '*') {
+                lexer->state = MID_ML_COMM_2;
+            }
+            break;
+        case MID_ML_COMM_1:
+            if (input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else if (input == '\n') {
+                lexer->line++;
+                lexer->contains_eol = true;
+            } else if (input == '*') {
+                lexer->comment_depth++;
+            }
+            if (input != '/') {
+                lexer->state = MID_ML_COMM_0;
+            }
+            break;
+        case MID_ML_COMM_2:
+            if (input == EOF) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else if (input == '\n') {
+                lexer->line++;
+                lexer->contains_eol = true;
+                lexer->state = MID_ML_COMM_0;
+            } else if (input == '/') {
+                if (lexer->comment_depth > 0) {
+                    lexer->comment_depth--;
+                }
+                lexer->state = MID_ML_COMM_3;
+            } else if (input != '*') {
+                lexer->state = MID_ML_COMM_0;
+            }
+            break;
+        case MID_ML_COMM_3:
+            if (lexer->comment_depth > 0) {
+                lexer->state = MID_ML_COMM_0;
+            } else if (lexer->comment_depth == 0) {
+                lexer->state = NO_TOKEN_1;
+            }
+            ungetc(input, stdin); // zde se znakem nijak nepracujeme, proto ho musíme vrátit do vstupního proudu
+            break;
+        case NO_TOKEN_1:
+            if (lexer->contains_eol) {
+                lexer->state = ONLY_WS;
+            } else {
+                lexer->state = START;
+            }
+            ungetc(input, stdin); // zde se znakem nijak nepracujeme, proto ho musíme vrátit do vstupního proudu
+            break;
+        case ONLY_WS:
+            if (input == '\n') {
+                lexer->state = L_EOL;
+            } else if (input == EOF) {
+                ungetc(input,
+                       stdin); // pokud jsme načetli EOF, musíme znak vrátit, abychom po přechodu nečetli mimo soubor
+
+                lexer->state = L_EOL_EOF;
+            } else if (input == '/') {
+                lexer->state = ONLY_WS_1;
+            } else if (!(input == '\t' || input == ' ')) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            lexer->contains_eol = false;
+            break;
+        case ONLY_WS_1:
+            if (input == '/') {
+                lexer->state = ONLY_WS_2;
+            } else {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            }
+            break;
+        case ONLY_WS_2:
+            if (input == '\n') {
+                lexer->state = L_EOL;
+            } else if (input == EOF) {
+                ungetc(input, stdin);
+                lexer->state = L_EOL_EOF;
+            }
+            break;
+        case NO_TOKEN_2:
+            lexer->state = START;
+            lexer->line_empty = true;
+            lexer->tab_on_start = false;
+            lexer->indent_count = 0;
+            break;
+        case EMPTY_LINE:
+            if (input == '\t') {
+                lexer->tab_on_start = true;
+            } else if (input == ' ') {
+                lexer->indent_count++;
+            } else if (input == EOF) {
+                ungetc(input,
+                       stdin); // pokud jsme načetli EOF, musíme znak vrátit, abychom po přechodu nečetli mimo soubor
+                lexer->state = L_EOF;
+            } else if (input == '/') {
+                lexer->state = L_DIV;
+            } else if (input == '\n') {
+                lexer->line++;
+                lexer->state = NO_TOKEN_2;
+                ungetc(input, stdin);
+            } else {
+                lexer->line_empty = false;
+                lexer->state = NON_EMPTY_LINE_INV;
+                ungetc(input, stdin);
+            }
+            break;
+        case NON_EMPTY_LINE_INV:
+            if (lexer->tab_on_start) {
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+            } else {
+                ungetc(input, stdin);
+                if (lexer->bracket_depth > 0) {
+
+                    if (lexer->indent_count <= lexer->indent_stack.top->value) {
+                        return create_token(INDENT_ERROR, lexer->lexem, lexer->line);
+                    }
+                    lexer->indent_count = 0;
+                    lexer->state = START;
+                } else if (lexer->indent_count > lexer->indent_stack.top->value) {
+                    lexer->state = INDENT;
+
+                } else if (lexer->indent_count == lexer->indent_stack.top->value) {
+                    lexer->indent_count = 0;
+                    lexer->state = START;
+                } else {
+                    lexer->state = DEDENT;
+                }
+            }
+            break;
+        case MULTIPLE_TOKEN:
+            ungetc(input, stdin);
+            if (lexer->token_queue.first == lexer->token_queue.last) { // pokud se jedná o poslední token
+                lexer->state = START;
+            }
+            Token token = lexer->token_queue.last->token;
+            token_dequeue(&(lexer->token_queue));
+            return token;
+        }
+    }
+}

@@ -32,6 +32,7 @@ typedef enum {
     // Operátory a oddělovače
     TOKEN_MAIN,      // @main
     TOKEN_DOT,       // .
+    TOKEN_NOT,       // !
     TOKEN_LBRACKET,  // (
     TOKEN_RBRACKET,  // )
     TOKEN_COLON,     // :
@@ -39,6 +40,9 @@ typedef enum {
     TOKEN_ASSIGN,    // =
     TOKEN_COMMA,     // ,
     TOKEN_EOL,       // Konec řádku
+
+    TOKEN_INDENT, // odsazení
+    TOKEN_DEDENT, // zpětné odsazení
 
     // Aritmetické operátory
     TOKEN_ADD, // +
@@ -53,11 +57,17 @@ typedef enum {
     TOKEN_GT,  // >
     TOKEN_LTE, // <=
     TOKEN_GTE, // >=
+
+    // Chybové tokeny
+    TOKEN_ERROR,
+    INDENT_ERROR,
+    INTERNAL_ERROR
 } TokenType;
 
 typedef struct {
     TokenType type;
-    char *value; // Pro text identifikátorů nebo literálů
+    char *value;       // Pro text identifikátorů nebo literálů
+    unsigned int line; // řádek, na kterém se token nachází
 } Token;
 
 #endif
