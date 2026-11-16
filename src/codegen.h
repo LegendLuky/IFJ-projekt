@@ -94,7 +94,7 @@ void cg_assign_var(const char *target_var, const char *source_var);
 /**
  * @brief Vloží celočíselnou hodnotu na vrchol zásobníku 
  */
-void cg_push_int(int value);
+void cg_push_int(long long value);
 
 /**
  * @brief Vloží desetinnou hodnotu na vrchol zásobníku

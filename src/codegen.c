@@ -255,9 +255,40 @@ void cg_assign_var(const char *target_var, const char *source_var) {
     printf("MOVE LF@%s LF@%s\n", target_var, source_var);
 }
 
+// Pomocné funkce pro filtraci '_' z číselných literálů
+static long long cg_filter_int_literal(const char *str) {
+    char buf[64];
+    size_t j = 0;
+
+    for(size_t i = 0; str[i] != '\0' && j < sizeof(buf) - 1; i++) {
+        if(str[i] != '_') {     // Vynechá všechny symboly podržítka
+            buf[j] = str[i];
+            j++;
+        }
+    }
+
+    buf[j] = '\0';
+    return strtoll(buf, NULL, 10);
+}
+
+static double cg_filter_double_literal(const char *str) {
+    char buf[128];
+    size_t j = 0;
+
+    for(size_t i = 0; str[i] != '\0' && j < sizeof(buf) - 1; i++) {
+        if(str[i] != '_') {
+            buf[j] = str[i];
+            j++;
+        }
+    }
+
+    buf[j] = '\0';
+    return strtod(buf, NULL);
+}
+
 // Vkládání hodnot na vrchol zásobníku 
-void cg_push_int(int value) {
-    printf("PUSHS int@%d\n", value);
+void cg_push_int(long long value) {
+    printf("PUSHS int@%lld\n", value);
 }
 
 void cg_push_double(double value) {
@@ -377,7 +408,7 @@ void cg_generate_from_ast(AstNode *node) {
 
     // Průchod stromu podle typu uzlu
     switch(node->type) {
-        case AST_PROGRAM:
+        case AST_PROGRAM: {
             cg_generate_header();
 
             AstNode *current_func = node->left;
@@ -387,6 +418,8 @@ void cg_generate_from_ast(AstNode *node) {
             }
 
             break;
+        }
+
         case AST_MAIN_FUNC:
             // Generování těla hlavní funkce main
             cg_generate_main_start();
@@ -429,15 +462,19 @@ void cg_generate_from_ast(AstNode *node) {
             cg_pops_var(node->value);
 
             break;
-        case AST_BLOCK:
+        case AST_BLOCK: {
             AstNode *current_stmt = node->left;
 
             while(current_stmt != NULL) {
                 cg_generate_from_ast(current_stmt);
+                if(current_stmt->type == AST_CALL) {
+                    cg_pops_trash();
+                }
                 current_stmt = current_stmt->next;
             }
 
             break;
+        }
         case AST_VAL_DEF:
         case AST_VAR_DEF:
             cg_var_declare(node->value);
@@ -453,7 +490,7 @@ void cg_generate_from_ast(AstNode *node) {
             cg_pops_var(node->value);
 
             break;
-        case AST_IF:
+        case AST_IF: {
             // Návěstí pro skoky
             char label_else[32];
             char label_end[32];
@@ -481,8 +518,9 @@ void cg_generate_from_ast(AstNode *node) {
             // Konec if
             cg_label(label_end);
             break;
+        }
 
-        case AST_WHILE:
+        case AST_WHILE: {
             // Návěstí pro skoky
             char label_start[32];
             char label_end[32];
@@ -509,6 +547,7 @@ void cg_generate_from_ast(AstNode *node) {
             // Konec
             cg_label(label_end);
             break;
+        }
 
         case AST_EXPR_STMT:
             if(node->left != NULL) {
@@ -596,11 +635,11 @@ void cg_generate_from_ast(AstNode *node) {
             break;
 
         case AST_INT_LIT:
-            cg_push_int(atoi(node->value));
+            cg_push_int(cg_filter_int_literal(node->value));
             break;
         
         case AST_DOUBLE_LIT:
-            cg_push_double(atof(node->value));
+            cg_push_double(cg_filter_double_literal(node->value));
             break;
 
         case AST_STRING_LIT:
@@ -620,7 +659,7 @@ void cg_generate_from_ast(AstNode *node) {
             cg_int2floats();
             break;
 
-        case AST_CALL:
+        case AST_CALL: {
             AstNode *arg = node->left;
             while(arg != NULL) {
                 cg_generate_from_ast(arg);
@@ -629,6 +668,7 @@ void cg_generate_from_ast(AstNode *node) {
 
             cg_call(node->value);
             break;
+        }
 
         default:
             break;
