@@ -305,6 +305,11 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case L_EOF:
+            if (lexer->indent_count < lexer->indent_stack.top->value) {
+                ungetc(input, stdin);
+                lexer->state = DEDENT;
+                break;
+            }
             return create_token(TOKEN_EOF, NULL, lexer->line);
         case L_EOL:
             lexer->line++;
