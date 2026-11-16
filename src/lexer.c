@@ -28,11 +28,11 @@ Lexer *lexer_init() {
     if (lexer == NULL) {
         return NULL;
     }
-    lexer->lexem_size = 51;
+    lexer->lexem_size = 51; // bereme 50 + 1 znak kvůli ukončujícímu znaku '\0'
     lexer->line_empty = true;
     lexer->line = 1;
 
-    if (indent_push(0, &(lexer->indent_stack)) != ERR_OK) {
+    if (indent_push(0, &(lexer->indent_stack)) != ERR_OK) { // začínáme na nulovém odsazení
         free(lexer);
         return NULL;
     }
@@ -44,7 +44,7 @@ Lexer *lexer_init() {
         return NULL;
     }
 
-    lexer->keyword_table = table_ctor(30);
+    lexer->keyword_table = table_ctor(31); // alokujeme 31 místo pouze potřebných 14, aby nenastaly hash kolize
     if (lexer->keyword_table == NULL) {
         indent_stack_cleanup(&(lexer->indent_stack));
         free(lexer->lexem);
@@ -54,6 +54,7 @@ Lexer *lexer_init() {
 
     char *keywords[14] = {"def",    "do",     "Double", "else", "if",  "import", "Int",
                           "return", "String", "then",   "Unit", "val", "var",    "while"};
+
     unsigned const int keyword_count = sizeof(keywords) / sizeof(keywords[0]);
     for (unsigned int i = 0; i < keyword_count; i++) {
         int check = insert_variable(&(lexer->keyword_table), keywords[i], TYPE_STRING, false);
@@ -76,6 +77,7 @@ void lexer_cleanup(Lexer **lexer_addr) {
 
     Lexer *lexer = *lexer_addr;
     indent_stack_cleanup(&(lexer->indent_stack));
+    token_queue_cleanup(&(lexer->token_queue));
     free(lexer->lexem);
     lexer->lexem = NULL;
     table_dtor(&(lexer->keyword_table));
@@ -91,7 +93,7 @@ Token create_token(TokenType type, char *value, unsigned int line) {
     } else {
         token.value = strdup(value);
         if (token.value == NULL) {
-            token.type = TOKEN_ERROR;
+            token.type = INTERNAL_ERROR;
         }
     }
     token.line = line;
@@ -104,7 +106,7 @@ TokenType which_keyword(char *str) {
         switch (str[1]) {
         case 'e':
             return TOKEN_DEF;
-        case 'o':
+        case 'o': // do
             return TOKEN_DO;
         }
         break;
@@ -303,6 +305,11 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case L_EOF:
+            if (lexer->indent_count < lexer->indent_stack.top->value) {
+                ungetc(input, stdin);
+                lexer->state = DEDENT;
+                break;
+            }
             return create_token(TOKEN_EOF, NULL, lexer->line);
         case L_EOL:
             lexer->line++;
