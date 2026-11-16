@@ -47,7 +47,7 @@ void token_dequeue(LL_Token_queue *ll_token_queue) {
     temp = NULL;
 }
 
-void token_stack_cleanup(LL_Token_queue *ll_token_queue) {
+void token_queue_cleanup(LL_Token_queue *ll_token_queue) {
     if (ll_token_queue != NULL) {
         while (ll_token_queue->first != NULL) {
             token_dequeue(ll_token_queue);
