@@ -1,6 +1,8 @@
 #include "codegen.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
+#include <stdbool.h>
 
 
 void cg_generate_header() {
@@ -10,7 +12,9 @@ void cg_generate_header() {
     printf("DEFVAR GF@$$tmp2\n");
     printf("DEFVAR GF@$$tmp3\n");
     printf("DEFVAR GF@$$tmp4\n");
-    printf("JUMP $$main\n");
+    printf("CALL $$main\n");
+    printf("CLEARS\n");
+    printf("EXIT int@0\n");
 
     cg_generate_builtins();
 }
@@ -182,8 +186,7 @@ void cg_generate_main_start() {
 
 void cg_generate_main_end() {
     printf("POPFRAME\n");
-    printf("CLEARS\n");
-    printf("EXIT int@0\n");
+    printf("RETURN\n");
 }
 
 void cg_generate_func_start() {
@@ -209,10 +212,16 @@ void cg_print_double(double value) {
 }
 
 void cg_print_string(const char *str) {
-    printf("WRITE string@%s\n", str);
+    printf("WRITE string@\n");
+    cg_print_escaped_string(str);
+    printf("\n");
 }
 
-// Pomocná funkce pro výpis řetězce s escape pravidly 
+/**
+ * @brief Pomocná funkce pro výpis řetězce s escape pravidly
+ *
+ * @param str Ukazatel na zpracovávaný řetězec
+ */ 
 static void cg_print_escaped_string(const char *str) {
     if(str == NULL) {
         return;
@@ -255,7 +264,12 @@ void cg_assign_var(const char *target_var, const char *source_var) {
     printf("MOVE LF@%s LF@%s\n", target_var, source_var);
 }
 
-// Pomocné funkce pro filtraci '_' z číselných literálů
+/**
+ * @brief Pomocná funkce pro převod z řetězce a filtraci '_' z celočíselných literálů
+ *
+ * @param str Ukazatel na převádění řetězec 
+ * @return Celé číslo bez podržítek 
+ */ 
 static long long cg_filter_int_literal(const char *str) {
     char buf[64];
     size_t j = 0;
@@ -271,6 +285,12 @@ static long long cg_filter_int_literal(const char *str) {
     return strtoll(buf, NULL, 10);
 }
 
+/**
+ * @brief Pomocná funkce pro převod z řetězce na desetinný číselný literál bez oddělovačů '_'
+ *
+ * @param str Ukazatel na převádění řetězec 
+ * @return Desetinné číslo bez podržítek 
+ */ 
 static double cg_filter_double_literal(const char *str) {
     char buf[128];
     size_t j = 0;
@@ -397,10 +417,114 @@ void cg_jump_if_false(const char *label_name) {
     printf("JUMPIFEQS %s\n", label_name);
 }
 
-// Globální proměnná pro počítání návěstí
+/**
+ * @brief Struktura pro evidenci již deklarovaných proměnných v rámci jedné funkce 
+ */
+typedef struct {
+    const char **names;     /**< Dynamické pole ukazatelů pro názvy deklarovaných proměnných */
+    size_t count;           /**< Aktuální počet uložených proměnných v seznamu */
+    size_t capacity;        /**< Aktuální alokovaná kapacita pro pole names */
+} DeclaredVarList;
+
+
+/**
+ * @brief Zjistí jestli se název proměnné už v seznamu vyskytuje
+ *
+ * @param list Ukazatel na seznam deklarovaných proměnných
+ * @param name Jméno hledané proměnné
+ * @return True pokud se proměnná v seznamu vyskytuje, False pokud ne
+ */
+static bool cg_var_list_contains(const DeclaredVarList *list, const char *name) {
+    for(size_t i = 0; i < list->count; i++) {
+        if(strcmp(list->names[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief Vloží nový název proměnné do seznamu
+ *
+ * @param list Ukazatel na seznam deklarovaných proměnných
+ * @param name Jméno nové proměnné 
+ */
+static void cg_var_list_add(DeclaredVarList *list, const char *name) {
+    if(list->count >= list->capacity) {
+        size_t new_cap = 0;
+        if(list->capacity == 0) {
+            new_cap = 16;
+        } else {
+            new_cap = list->capacity * 2;
+        }
+
+        const char **new_names = realloc(list->names, new_cap * sizeof(const char *));
+        if(new_names == NULL) {
+            return;
+        }
+
+        list->names = new_names;
+        list->capacity = new_cap;
+    }
+
+    list->names[list->count] = name;
+    list->count++;
+}
+
+/**
+ * @brief Rekurzivně projde tělo funkce a uloží do seznamu všechny unikátní lokální proměnné a deklaruje je
+ *
+ * @param node Aktuálně zpracovávaný uzel AST
+ * @param list Ukazatel na seznam deklarovaných proměnných
+ */
+static void cg_collect_vars(AstNode *node, DeclaredVarList *list) {
+    if(node == NULL) {
+        return;
+    }
+
+    if((node->type == AST_VAL_DEF) || (node->type == AST_VAR_DEF)) {
+        if((node->value != NULL) && (!cg_var_list_contains(list, node->value))) {
+            cg_var_list_add(list, node->value);
+            cg_var_declare(node->value);
+        }
+    }
+
+    cg_collect_vars(node->left, list);
+    cg_collect_vars(node->right, list);
+    cg_collect_vars(node->third, list);
+    cg_collect_vars(node->next, list);
+}
+
+/**
+ * @brief Vytkne všechny lokální deklarace proměnných z těla funkce na její začátek
+ *
+ * @param params Ukazatel na první parametr funkce 
+ * @param body Ukazatel na kořenový uzel těla funkce 
+ */
+static void cg_vars_declarations(AstNode *params, AstNode *body) {
+    DeclaredVarList list = {NULL, 0, 0};
+
+    AstNode *param = params;
+    while(param != NULL) {
+        if((param->value != NULL) && (!cg_var_list_contains(&list, param->value))) {
+            cg_var_list_add(&list, param->value);
+        }
+
+        param = param->next;
+    }
+
+    cg_collect_vars(body, &list);
+    free(list.names);
+}
+
+/** Globální proměnná pro počítání návěstí */
 static int label_counter = 0;
 
-// Funkce na průchod abstraktního syntaktického stromu
+/**
+ * @brief Funkce na průchod abstraktního syntaktického stromu
+ * 
+ * @param node Aktuálně zpracovávaný uzel AST
+ */
 void cg_generate_from_ast(AstNode *node) {
     if(node == NULL) {
         return;
@@ -425,11 +549,13 @@ void cg_generate_from_ast(AstNode *node) {
             cg_generate_main_start();
             
             if(node->right != NULL) {
+                cg_vars_declarations(NULL, node->right);
                 cg_generate_from_ast(node->right);
             }
 
             cg_generate_main_end();
             break;
+
         case AST_FUNC:
             // Návěstí funkce 
             cg_label(node->value);
@@ -443,10 +569,11 @@ void cg_generate_from_ast(AstNode *node) {
 
             // Tělo funkce
             if(node->right != NULL) {
+                cg_vars_declarations(node->left, node->right);
                 cg_generate_from_ast(node->right);
             }
 
-            // Návrat z funkce 
+            // Implicitní návrat z funkce 
             cg_push_nil();
             cg_return();
 
@@ -462,6 +589,7 @@ void cg_generate_from_ast(AstNode *node) {
             cg_pops_var(node->value);
 
             break;
+
         case AST_BLOCK: {
             AstNode *current_stmt = node->left;
 
@@ -477,7 +605,6 @@ void cg_generate_from_ast(AstNode *node) {
         }
         case AST_VAL_DEF:
         case AST_VAR_DEF:
-            cg_var_declare(node->value);
 
             if(node->left != NULL) {
                 cg_generate_from_ast(node->left);
@@ -559,6 +686,10 @@ void cg_generate_from_ast(AstNode *node) {
         case AST_RETURN:
             if(node->left != NULL) {
                 cg_generate_from_ast(node->left);
+                if(node->data_type == TYPE_UNIT) {
+                    cg_pops_trash();
+                    cg_push_nil();
+                }
             } else {
                 cg_push_nil();
             }
