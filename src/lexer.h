@@ -34,7 +34,6 @@ typedef enum {
     ONLY_WS,            /**< Pouze bílé znaky */
     ONLY_WS_1,          /**< Pouze bílé znaky */
     ONLY_WS_2,          /**< Pouze bílé znaky */
-    EMPTY_LINE,         /**< Prázdný řádek */
     NON_EMPTY_LINE_INV, /**< Neplatný neprázdný řádek */
     INV_MAIN_ANNOT_0,   /** Neplatná main anotace */
     INV_MAIN_ANNOT_1,   /** Neplatná main anotace */
@@ -52,7 +51,6 @@ typedef enum {
     VALID_EMPTY_STRING,  /**< Validní prázdný řetězec */
     VALID_ML_STR,        /**< Validní víceřádkový řetězec */
     NO_TOKEN_1,          /**< Žádný token */
-    NO_TOKEN_2,          /**< Žádný token */
     VALID_ANNOT_MAIN,    /**< Validní main anotace */
     DOT,                 /**< . */
     ASSIGN,              /**< = */
