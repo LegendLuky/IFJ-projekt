@@ -766,7 +766,8 @@ line2, 157}
 {TOKEN_VAL, val, 159}
 {TOKEN_IDENTIFIER, cr, 159}
 {TOKEN_ASSIGN, (null), 159}
-{TOKEN_STRING_LITERAL, xy, 159}
+{TOKEN_STRING_LITERAL, x
+y, 159}
 {TOKEN_EOL, (null), 160}
 {TOKEN_VAL, val, 160}
 {TOKEN_IDENTIFIER, backslash, 160}
@@ -782,7 +783,8 @@ line2, 157}
 {TOKEN_IDENTIFIER, all, 162}
 {TOKEN_ASSIGN, (null), 162}
 {TOKEN_STRING_LITERAL, \ " 
-  	, 162}
+ 
+ 	, 162}
 {TOKEN_EOL, (null), 163}
 {TOKEN_VAL, val, 163}
 {TOKEN_IDENTIFIER, trick, 163}
@@ -1408,3 +1410,4 @@ line2, 157}
 , 281}
 {TOKEN_RBRACKET, (null), 281}
 {TOKEN_EOL, (null), 282}
+{TOKEN_EOF, (null), 282}

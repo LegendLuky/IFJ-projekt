@@ -17,5 +17,7 @@ int main() {
 
     lexer_cleanup(&lexer);
 
+    printf("Vse OK");
+
     return 0;
 }

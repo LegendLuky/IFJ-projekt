@@ -6,6 +6,7 @@
  */
 
 #define _POSIX_C_SOURCE 200809L // kvůli používání strdup
+
 #include "expression_parser.h"
 #include "parser.h"
 #include "error.h"
@@ -16,29 +17,45 @@
 
 #define MAX_STACK 2048
 
-// Typ prvku uloženého na precedenčním zásobníku
+/**
+ * @brief Typ prvku uloženého na precedenčním zásobníku
+ */
 typedef enum {
-    TOKEN,  // Tokeny ze scaneru
-    EXPR    // Zredukované výrazy
+    TOKEN,  /**< Terminální symbol (token ze scanneru) */
+    EXPR    /**< Neterminální symbol (zredukovaný podvýraz) */
 } ItemKind;
 
-// Položka precedenčního zásobníku
+/**
+ * @brief Položka precedenčního zásobníku
+ */
 typedef struct {
-    ItemKind kind;      // Token / EXPR
-    TokenType type;     // Přesný typ tokenu
-    AstNode *ast_node;  // Ukazatel na uzel stromu
+    ItemKind kind;      /**< TOKEN / EXPR */
+    TokenType type;     /**< Typ tokenu (u terminálu) */
+    AstNode *ast_node;  /**< Ukazatel na uzel AST */
 } PrecItem;
 
-// Zásobník pro vyhodnocování výrazů
+/**
+ * @brief Zásobník pro vyhodnocení výrazu
+ */
 typedef struct {
-    PrecItem items[MAX_STACK];
-    int top;
+    PrecItem items[MAX_STACK];  /**< Pole prvků zásobníku */
+    int top;                    /**< Index vrcholu zásobníku */
 } PrecStack;
 
+/**
+ * @brief Inicializuje prázdný precedenční zásobník
+ * @param stack Ukazatel na zásobník
+ */
 static void prec_stack_init(PrecStack *stack) {
     stack->top = -1;
 }
 
+/**
+ * @brief Vloží prvek na vrchol precedenčního zásobníku
+ * @param stack Ukazatel na zásobník
+ * @param item Vkládaný prvek
+ * @return true při úspěchu, false při zaplnění zásobníku
+ */
 static bool prec_stack_push(PrecStack *stack, PrecItem item) {
     if (stack->top >= MAX_STACK - 1) {
         return false;
@@ -47,11 +64,20 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
     return true;
 }
 
+/**
+ * @brief Odebere a vrátí prvek z vrcholu precedenčního zásobníku
+ * @param stack Ukazatel na zásobník
+ * @return Odebraný prvek z vrcholu zásobníku
+ */
 static PrecItem prec_stack_pop(PrecStack *stack) {
     return stack->items[(stack->top)--];
 }
 
-// Najde nejvrchnější TERMINÁL (TOKEN) na zásobníku (přesakuje zredukované EXPR)
+/**
+ * @brief Najde nejvrchnější terminál (TOKEN) na zásobníku
+ * @param stack Ukazatel na zásobník
+ * @return Ukazatel na nejvrchnější terminál, nebo NULL pokud na zásobníku žádný není
+ */
 static PrecItem *prec_stack_top_terminal(PrecStack *stack) {
     for (int i = stack->top; i >= 0; i--) {
         if (stack->items[i].kind == TOKEN) {
@@ -63,17 +89,20 @@ static PrecItem *prec_stack_top_terminal(PrecStack *stack) {
 
 
 
-// Indexy pro přístup do precedenční tabulky
+/**
+ * @brief Indexy řádků a sloupců precedenční tabulky
+ */
 typedef enum {
-    PT_ID,          // literál / identifikátor
-    PT_SUB_UNARY,   // unární mínus
-    PT_MUL_DIV,     // * /
-    PT_ADD_SUB,     // + -
-    PT_REL,         // < <= > >= == !=
-    PT_LBRACKET,    // (
-    PT_RBRACKET,    // )
-    PT_END          // konec výrazu
+    PT_ID,          /**< Identifikátor nebo literál */
+    PT_SUB_UNARY,   /**< Unární mínus */
+    PT_MUL_DIV,     /**< Násobení a dělení (*, /) */
+    PT_ADD_SUB,     /**< Sčítání a odčítání (+, -) */
+    PT_REL,         /**< Relační operátory (<, <=, >, >=, ==, !=) */
+    PT_LBRACKET,    /**< Levá závorka "(" */
+    PT_RBRACKET,    /**< Pravá závorka ")" */
+    PT_END          /**< Konec výrazu ($) */
 } PrecIndex;
+
 
 // Precedenční tabulka
 
@@ -104,7 +133,11 @@ static const char prec_table[8][8] = {
     { '<', '<', '<', '<', '<', '<', 'K', 'K' }
 };
 
-// Převede TokenType ze scanneru na index precedenční tabulky
+/**
+ * @brief Převede typ tokenu ze scanneru na index do precedenční tabulky
+ * @param type Typ tokenu
+ * @return Odpovídající index PrecIndex (pro nepodporované tokeny vrací PT_END)
+ */
 static PrecIndex token_to_pt_index(TokenType type) {
     switch (type) {
         case TOKEN_MUL:
@@ -137,7 +170,11 @@ static PrecIndex token_to_pt_index(TokenType type) {
     }
 }
 
-// Převede token operátoru ze scanneru na příslušný typ AstOp pro AST uzel
+/**
+ * @brief Převede token binárního operátoru na typ operace AST
+ * @param type Typ tokenu operátoru
+ * @return Odpovídající hodnota AstOp, nebo OP_NONE pokud nejde o binární operátor
+ */
 static AstOp token_to_ast_op(TokenType type) {
     switch (type) {
         case TOKEN_ADD: 
@@ -166,13 +203,6 @@ static AstOp token_to_ast_op(TokenType type) {
 }
 
 
-
-/**
- * Hlavní funkce precedenčního parseru pro vyhodnocení výrazu
- * @param current_token Ukazatel na aktuálně zpracovávaný token
- * @param out_node Výstupní ukazatel, do kterého se uloží vytvořený kořenový uzel AST
- * @return ERR_OK při úspěchu, jinak chybový kód.
- */
 ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
     // Inicializace zásobníku
     PrecStack stack;
