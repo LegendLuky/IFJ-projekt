@@ -11,19 +11,20 @@
 #include "token.h"
 #include "ast.h"
 #include "error.h"
+#include "lexer.h"
 
 /**
- * @brief Spustí syntaktickou analýzu programu a vygeneruje AST strom.
- * 
- * @param out_ast Výstupní ukazatel na kořen vygenerovaného AST stromu
- * @return int ERR_OK při úspěchu, chybový kód při syntaktické nebo interní chybě
+ * @brief Spustí syntaktickou analýzu a vygeneruje AST strom.
+ * @param out_ast Výstupní ukazatel na kořen vygenerovaného AST stromu.
+ * @param lexer Ukazatel na strukturu lexikálního analyzátoru.
+ * @return ERR_OK při úspěchu, jinak chybový kód (ERR_LEXICAL, ERR_SYNTAX nebo ERR_INTERNAL).
  */
-ErrorCode parse(AstNode **out_ast);
+ErrorCode parse(AstNode **out_ast, Lexer *lexer);
 
-// Funkce pro načtení dalšího tokenu
+/**
+ * @brief Načte další token z lexikálního analyzátoru a vrátí případnou lexikální chybu.
+ * @return Načtený token.
+ */
 Token parse_get_next_token(void);
-
-// Funkce pro načtení dalšího tokenu (poskytne scanner)
-Token get_next_token(void);
 
 #endif
