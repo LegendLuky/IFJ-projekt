@@ -343,6 +343,16 @@ static AstNode *find_function_node(AstNode *program, char *key);
  */
 static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_function, TData *table_function);
 
+/**
+ * @brief Zjistí, zda se z daného uzlu AST dá přes volání funkcí dostat k volání cílové funkce
+ *
+ * @param context Kontext sémantické analýzy
+ * @param node Uzel od kterého prohledáváme
+ * @param target Funkce jejíž volání se hledá
+ * @return true pokud se k volání dostat dá, false pokud ne
+ */
+static bool reaches(SemContext *context, AstNode *node, AstNode *target);
+
 // ############################################################
 // #                                                          #
 // #              IMPLEMENTACE STATIC FUNKCÍ                  #
@@ -1427,6 +1437,37 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
     return err;
 }
 
+static bool reaches(SemContext *context, AstNode *node, AstNode *target) {
+    if (node == NULL) {
+        return false;
+    }
+
+    if (node->type == AST_CALL) {
+        AstNode *called_function = find_function_node(context->program, node->value);
+
+        // volá se hledaná funkce, našli jsme cyklus
+        if (called_function == target) {
+            return true;
+        }
+
+        TData *data = get_data_ptr(context->functions, node->value);
+
+        // ignorujeme vestavěné, nedefinované funkce a již navštívené funkce
+        if (data != NULL && data->function_state == FUNC_PENDING) {
+            data->function_state = FUNC_IN_PROGRESS;
+
+            // pokračujeme do těla volané funkce
+            if (reaches(context, called_function->right, target)) {
+                return true;
+            }
+        }
+    }
+
+    // projdeme zbytek AST
+    return reaches(context, node->left, target) || reaches(context, node->right, target) ||
+           reaches(context, node->third, target) || reaches(context, node->next, target);
+}
+
 // ############################################################
 // #                                                          #
 // #          IMPLEMENTACE JEDINÉ VEŘEJNÉ FUNKCE              #
@@ -1449,7 +1490,21 @@ ErrorCode sem_analyze(AstNode *program) {
     // 1. průchod AST - registrování všech funkcí a kontrola @main
     ErrorCode err = register_all_functions(&context.functions, program);
 
-    // 2. průchod AST - analýza funkcí (parametrů a těl)
+    // 2. průchod AST - funkce v cyklu volání musí mít explicitní návratový typ
+    for (AstNode *function = program->left; err == ERR_OK && function != NULL; function = function->next) {
+
+        // zkontrolujeme rekurzi
+        if (function->data_type == TYPE_NONE && reaches(&context, function->right, function)) {
+            err = ERR_SEM_TYPE;
+        }
+
+        // vymažeme značky navštívení abychom mohli později opět analyzovat funkce
+        for (AstNode *function2 = program->left; err == ERR_OK && function2 != NULL; function2 = function2->next) {
+            get_data_ptr(context.functions, function2->value)->function_state = FUNC_PENDING;
+        }
+    }
+
+    // 3. průchod AST - analýza funkcí (parametrů a těl)
     if (err == ERR_OK) {
         for (AstNode *function = program->left; function != NULL; function = function->next) {
             TData *table_function = get_data_ptr(context.functions, function->value);
