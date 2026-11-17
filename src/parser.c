@@ -173,6 +173,12 @@ static ErrorCode parse_prolog(void) {
  */
 static ErrorCode parse_function_list(AstNode **out_list) {
 
+    // Pokud nenásleduje definice funkce ani @main, seznam funkcí je prázdný (ε)
+    if (current_token.type != TOKEN_DEF && current_token.type != TOKEN_MAIN) {
+        *out_list = NULL;
+        return ERR_OK;
+    }
+
     AstNode *function_node = NULL;
 
     // Získáme uzel pro první funkci
@@ -474,20 +480,20 @@ static ErrorCode parse_body(AstNode **out_node) {
         current_token = parse_get_next_token();
     }
 
-    // Obalíme výraz do AST_RETURN a ten do AST_BLOCK, aby každá funkce měla v right AST_BLOCK
-    AstNode *return_node = ast_new(AST_RETURN, line);
-    if (return_node == NULL) {
+    // Obalíme výraz do AST_EXPR_STMT a ten do AST_BLOCK, aby každá funkce měla v right AST_BLOCK
+    AstNode *stmt_node = ast_new(AST_EXPR_STMT, line);
+    if (stmt_node == NULL) {
         ast_free(expr_node);
         return ERR_INTERNAL;
     }
-    return_node->left = expr_node;
+    stmt_node->left = expr_node;
 
     AstNode *block_node = ast_new(AST_BLOCK, line);
     if (block_node == NULL) {
-        ast_free(return_node); // uvolní i expr_node přes return_node->left
+        ast_free(stmt_node); // uvolní i expr_node přes return_node->left
         return ERR_INTERNAL;
     }
-    block_node->left = return_node;
+    block_node->left = stmt_node;
 
     *out_node = block_node;
     return ERR_OK;
@@ -665,13 +671,7 @@ static ErrorCode parse_statement(AstNode **out_node) {
                 return res;
             }
 
-            // Pokud nastalo volání funkce, předáme ho rovnou jako příkaz bez obálky
-            if (expression_node->type == AST_CALL) {
-                *out_node = expression_node;
-                return ERR_OK;
-            }
-
-            // Jinak jde o klasický výraz, který obalíme do AST_EXPR_STMT
+            // Výraz nebo volání obalíme do AST_EXPR_STMT
             AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
             if (statement == NULL) {
                 ast_free(expression_node);
