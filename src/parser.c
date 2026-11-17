@@ -8,13 +8,13 @@
 #define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 
 #include "parser.h"
-#include "token.h"
-#include "expression_parser.h"
 #include "error.h"
+#include "expression_parser.h"
 #include "lexer.h"
+#include "token.h"
 
-#include <stdio.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -60,8 +60,6 @@ static ErrorCode parse_expression_or_call(AstNode **out_node);
 Token parse_get_next_token(void);
 static Token peek_next_token(void);
 
-
-
 // Hlavní vstupní funkce parseru
 ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 
@@ -84,7 +82,8 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
             return lexer_error;
         }
 
-        fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
+        fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line,
+                current_token.type);
         return res;
     }
 
@@ -92,7 +91,8 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 }
 
 /**
- * @brief Zpracuje počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>, vytvoří kořenový uzel AST_PROGRAM
+ * @brief Zpracuje počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>, vytvoří kořenový uzel
+ * AST_PROGRAM
  * @param out_ast Výstupní ukazatel na kořenový uzel celého programu (left: seznam funkcí)
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
@@ -222,7 +222,6 @@ static ErrorCode parse_function_definition(AstNode **out_node) {
     char *function_name = strdup(current_token.value); // Uložíme název funkce
     current_token = parse_get_next_token();
 
-
     // Vytvoříme uzel pro funkci
     AstNode *function_node = NULL;
     if (is_main == true) {
@@ -235,7 +234,6 @@ static ErrorCode parse_function_definition(AstNode **out_node) {
         return ERR_INTERNAL;
     }
     function_node->value = function_name;
-
 
     // Kontrola levé závorky
     if (current_token.type != TOKEN_LBRACKET) {
@@ -462,8 +460,11 @@ static ErrorCode parse_body(AstNode **out_node) {
         return parse_block(out_node);
     }
 
-    // Jednořádkové tělo
-    ErrorCode res = parse_expression_or_call(out_node);
+    int line = current_token.line;
+
+    // Jednořádkové tělo -> zpracujeme výraz nebo volání funkce
+    AstNode *expr_node = NULL;
+    ErrorCode res = parse_expression_or_call(&expr_node);
     if (res != ERR_OK) {
         return res;
     }
@@ -472,7 +473,23 @@ static ErrorCode parse_body(AstNode **out_node) {
     if (current_token.type == TOKEN_EOL) {
         current_token = parse_get_next_token();
     }
-    
+
+    // Obalíme výraz do AST_RETURN a ten do AST_BLOCK, aby každá funkce měla v right AST_BLOCK
+    AstNode *return_node = ast_new(AST_RETURN, line);
+    if (return_node == NULL) {
+        ast_free(expr_node);
+        return ERR_INTERNAL;
+    }
+    return_node->left = expr_node;
+
+    AstNode *block_node = ast_new(AST_BLOCK, line);
+    if (block_node == NULL) {
+        ast_free(return_node); // uvolní i expr_node přes return_node->left
+        return ERR_INTERNAL;
+    }
+    block_node->left = return_node;
+
+    *out_node = block_node;
     return ERR_OK;
 }
 
@@ -549,15 +566,15 @@ static ErrorCode parse_statement_list(AstNode **out_list) {
 static ErrorCode parse_statement_next(AstNode **out_list) {
     // Příkazy mohou být odděleny buď EOL, nebo středníkem
     if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON) {
-            
-        //Přeskočení EOL nebo středníku
+
+        // Přeskočení EOL nebo středníku
         bool was_semicolon = false;
         if (current_token.type == TOKEN_SEMICOLON) {
             was_semicolon = true;
         }
         current_token = parse_get_next_token();
 
-        //Pokud jsme přeskočili středník musíme přeskočit EOL
+        // Pokud jsme přeskočili středník musíme přeskočit EOL
         if (was_semicolon && current_token.type == TOKEN_EOL) {
             current_token = parse_get_next_token();
         }
@@ -583,8 +600,7 @@ static ErrorCode parse_statement_next(AstNode **out_list) {
 
     // Pokud předchozí příkaz skončil DEDENT, aktuální token je rovnou začátek dalšího příkazu
     // Pokud nejsme na konci bloku (TOKEN_DEDENT/TOKEN_EOF), tak načteme příkaz
-    if (current_token.type != TOKEN_DEDENT && current_token.type != TOKEN_EOF &&
-        current_token.type != TOKEN_ELSE) {
+    if (current_token.type != TOKEN_DEDENT && current_token.type != TOKEN_EOF && current_token.type != TOKEN_ELSE) {
 
         // Najdeme poslední příkaz v seznamu
         AstNode *last = *out_list;
@@ -596,7 +612,7 @@ static ErrorCode parse_statement_next(AstNode **out_list) {
         if (last == NULL || (last->type != AST_IF && last->type != AST_WHILE)) {
             return ERR_SYNTAX;
         }
-        
+
         AstNode *next_statement = NULL;
         ErrorCode res = parse_statement(&next_statement);
         if (res != ERR_OK) {
@@ -621,94 +637,93 @@ static ErrorCode parse_statement_next(AstNode **out_list) {
  */
 static ErrorCode parse_statement(AstNode **out_node) {
     switch (current_token.type) {
-        case TOKEN_VAL:
-        case TOKEN_VAR:
-            return parse_variable_definition(out_node);
+    case TOKEN_VAL:
+    case TOKEN_VAR:
+        return parse_variable_definition(out_node);
 
-        case TOKEN_IF:
-            return parse_if_statement(out_node);
+    case TOKEN_IF:
+        return parse_if_statement(out_node);
 
-        case TOKEN_WHILE:
-            return parse_while_statement(out_node);
+    case TOKEN_WHILE:
+        return parse_while_statement(out_node);
 
-        case TOKEN_RETURN:
-            return parse_return_from_function(out_node);
+    case TOKEN_RETURN:
+        return parse_return_from_function(out_node);
 
-        case TOKEN_IDENTIFIER:
-            // Pokud za identifikátorem následuje "=", jedná se o přiřazení
-            if (peek_next_token().type == TOKEN_ASSIGN) {
-                return parse_assignment(out_node);
+    case TOKEN_IDENTIFIER:
+        // Pokud za identifikátorem následuje "=", jedná se o přiřazení
+        if (peek_next_token().type == TOKEN_ASSIGN) {
+            return parse_assignment(out_node);
+        }
+        // Jinak jde o samostatný výraz začínající identifikátorem
+        {
+            AstNode *expression_node = NULL;
+
+            // Precedenční parser zpracuje výraz nebo volání a postaví jeho AST strom
+            ErrorCode res = parse_expression_or_call(&expression_node);
+            if (res != ERR_OK) {
+                return res;
             }
-            // Jinak jde o samostatný výraz začínající identifikátorem
-            {
-                AstNode *expression_node = NULL;
 
-                // Precedenční parser zpracuje výraz nebo volání a postaví jeho AST strom
-                ErrorCode res = parse_expression_or_call(&expression_node);
-                if (res != ERR_OK) {
-                    return res;
-                }
-
-                // Pokud nastalo volání funkce, předáme ho rovnou jako příkaz bez obálky
-                if (expression_node->type == AST_CALL) {
-                    *out_node = expression_node;
-                    return ERR_OK;
-                }
-
-                // Jinak jde o klasický výraz, který obalíme do AST_EXPR_STMT
-                AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
-                if (statement == NULL) {
-                    ast_free(expression_node);
-                    return ERR_INTERNAL;
-                }
-
-                // Zapojíme vytvořený výraz do levého podstromu příkazového uzlu
-                statement->left = expression_node;
-                // Předáme uzel příkazu ven volající funkci
-                *out_node = statement;
-                return ERR_OK;
-            }
-        
-        // Pokud řádek začíná přímo číslem, řetězcem otevřenou závorkou nebo bin operátorem
-        case TOKEN_SUB:
-        case TOKEN_INT_LITERAL:
-        case TOKEN_DOUBLE_LITERAL:
-        case TOKEN_STRING_LITERAL:
-        case TOKEN_LBRACKET:
-            {
-                AstNode *expression_node = NULL;
-
-                // Precedenční parser zpracuje literál/výraz
-                ErrorCode res = parse_expression(&current_token, &expression_node);
-                if (res != ERR_OK) {
-                    return res;
-                }
-
-                // Obalíme samostatný výraz do AST_EXPR_STMT
-                AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
-                if (statement == NULL) {
-                    ast_free(expression_node);
-                    return ERR_INTERNAL;
-                }
-
-                // Vložíme výraz pod uzel příkazu
-                statement->left = expression_node;
-                // Vrátíme vytvořený příkaz
-                *out_node = statement;
+            // Pokud nastalo volání funkce, předáme ho rovnou jako příkaz bez obálky
+            if (expression_node->type == AST_CALL) {
+                *out_node = expression_node;
                 return ERR_OK;
             }
 
-        // Tyto tokeny znamenají konec bloku nebo funkce
-        case TOKEN_ELSE:
-        case TOKEN_EOF:
-        case TOKEN_DEF:
-        case TOKEN_MAIN:
-        case TOKEN_DEDENT:
-            *out_node = NULL;
+            // Jinak jde o klasický výraz, který obalíme do AST_EXPR_STMT
+            AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
+            if (statement == NULL) {
+                ast_free(expression_node);
+                return ERR_INTERNAL;
+            }
+
+            // Zapojíme vytvořený výraz do levého podstromu příkazového uzlu
+            statement->left = expression_node;
+            // Předáme uzel příkazu ven volající funkci
+            *out_node = statement;
             return ERR_OK;
+        }
 
-        default:
-            return ERR_SYNTAX;
+    // Pokud řádek začíná přímo číslem, řetězcem otevřenou závorkou nebo bin operátorem
+    case TOKEN_SUB:
+    case TOKEN_INT_LITERAL:
+    case TOKEN_DOUBLE_LITERAL:
+    case TOKEN_STRING_LITERAL:
+    case TOKEN_LBRACKET: {
+        AstNode *expression_node = NULL;
+
+        // Precedenční parser zpracuje literál/výraz
+        ErrorCode res = parse_expression(&current_token, &expression_node);
+        if (res != ERR_OK) {
+            return res;
+        }
+
+        // Obalíme samostatný výraz do AST_EXPR_STMT
+        AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
+        if (statement == NULL) {
+            ast_free(expression_node);
+            return ERR_INTERNAL;
+        }
+
+        // Vložíme výraz pod uzel příkazu
+        statement->left = expression_node;
+        // Vrátíme vytvořený příkaz
+        *out_node = statement;
+        return ERR_OK;
+    }
+
+    // Tyto tokeny znamenají konec bloku nebo funkce
+    case TOKEN_ELSE:
+    case TOKEN_EOF:
+    case TOKEN_DEF:
+    case TOKEN_MAIN:
+    case TOKEN_DEDENT:
+        *out_node = NULL;
+        return ERR_OK;
+
+    default:
+        return ERR_SYNTAX;
     }
 }
 
@@ -877,10 +892,8 @@ static ErrorCode parse_return_from_function(AstNode **out_node) {
     }
 
     // Pokud za return ihned následuje konec příkazu (EOL, středník, odsazení, EOF), jde o samostatný return
-    if (current_token.type == TOKEN_EOL ||
-        current_token.type == TOKEN_SEMICOLON ||
-        current_token.type == TOKEN_DEDENT ||
-        current_token.type == TOKEN_EOF) {
+    if (current_token.type == TOKEN_EOL || current_token.type == TOKEN_SEMICOLON ||
+        current_token.type == TOKEN_DEDENT || current_token.type == TOKEN_EOF) {
 
         *out_node = node;
         return ERR_OK;
@@ -937,7 +950,7 @@ static ErrorCode parse_if_statement(AstNode **out_node) {
         ast_free(cond_node);
         return res;
     }
-    
+
     // Pokud po bloku stojíme na EOL, přeskočíme ho
     if (current_token.type == TOKEN_EOL) {
         current_token = parse_get_next_token();
@@ -949,7 +962,7 @@ static ErrorCode parse_if_statement(AstNode **out_node) {
         return ERR_SYNTAX;
     }
     current_token = parse_get_next_token();
-    
+
     if (current_token.type != TOKEN_EOL) {
         ast_free(cond_node);
         ast_free(then_block_node);
@@ -1077,7 +1090,7 @@ static ErrorCode parse_function_call(AstNode **out_node) {
     // Zpracování dalších argumentů oddělené čárkou
     while (current_token.type == TOKEN_COMMA) {
         current_token = parse_get_next_token(); // Přeskočíme ","
-        
+
         // Pokud následuje uzavírací závorka -> koncová čárka argumentů
         if (current_token.type == TOKEN_RBRACKET) {
             break;
@@ -1099,7 +1112,7 @@ static ErrorCode parse_function_call(AstNode **out_node) {
         return ERR_SYNTAX;
     }
     current_token = parse_get_next_token();
-    
+
     *out_node = call_node;
     return ERR_OK;
 }
@@ -1128,7 +1141,7 @@ Token parse_get_next_token(void) {
 
     // Jinak zavoláme klasicky o nový token přímo lexer
     Token token = get_next_token(current_lexer);
-    
+
     // Kontrola zda lexer nevyhodil chybový token
     if (token.type == TOKEN_ERROR) {
         lexer_error = ERR_LEXICAL;
@@ -1137,7 +1150,7 @@ Token parse_get_next_token(void) {
     } else if (token.type == INTERNAL_ERROR) {
         lexer_error = ERR_INTERNAL;
     }
-    
+
     return token;
 }
 
@@ -1146,7 +1159,7 @@ Token parse_get_next_token(void) {
  * @return Následující token uložený v lookahead bufferu
  */
 static Token peek_next_token(void) {
-    
+
     // Kontrola zda nemáme uloženej token z minulého nahlédnutí
     if (is_token_peeked == false) {
         // Pokud ne -> uložíme do paměti další token
