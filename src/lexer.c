@@ -303,6 +303,7 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case L_EOF:
+            lexer->indent_count = 0;
             if (lexer->indent_count < lexer->indent_stack.top->value) {
                 ungetc(input, stdin);
                 lexer->state = DEDENT;
