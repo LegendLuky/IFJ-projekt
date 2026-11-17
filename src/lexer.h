@@ -68,38 +68,75 @@ typedef enum {
     MULTIPLE_TOKEN /**< V případě kdy je potřeba uložit více tokenů naráz */
 } lexer_state;
 
+/**
+ * @brief Struktura lexeru pro ukládání aktuálního stavu
+ */
 typedef struct Lexer {
-    lexer_state state;
-    bool line_empty;
-    bool tab_on_start;
-    bool contains_eol;
-    unsigned int line;
-    int comment_depth;
-    int bracket_depth;
-    unsigned int indent_count;
-    Indent_stack indent_stack;
-    LL_Token_queue token_queue;
-    unsigned int lexem_size;
-    char *lexem;
-    TTable *keyword_table;
+    lexer_state state;          /**< Aktuální stav lexeru */
+    bool line_empty;            /**< Zda se lexer nachází na prázdném řádku */
+    bool tab_on_start;          /**< Pokud byl tab na začátku řádku */
+    bool contains_eol;          /**< Pro blokový komentář zda obsahoval konec řádku */
+    unsigned int line;          /**< Aktuální řádek, ze kterého se čte */
+    int comment_depth;          /**< Úroveň vnoření v blokovém komentáři */
+    int bracket_depth;          /**< Úroveň vnoření v závorkách */
+    unsigned int indent_count;  /**< Velikost odsazení aktuálního řádku */
+    Indent_stack indent_stack;  /**< Zásobník pro ukládání úrovně odsazení */
+    LL_Token_queue token_queue; /**< Fronta sloužící jako buffer pro vrácení více tokenů z jedné analýzy */
+    unsigned int lexem_size;    /**< Maximální velikost ukládaného lexému (dynamická) */
+    char *lexem;                /**< Aktuálně přečtený lexém */
+    TTable *keyword_table;      /**< Tabulka klíčových slov */
 } Lexer;
 
+/**
+ * @brief Funkce pro inicializaci lexeru
+ * @return vrátí ukazatel na inicializovaný lexer (NULL v případě neúspěchu)
+ */
 Lexer *lexer_init();
 
 /**
  * @brief Funkce implementovaná jako konečný automat (s pár rozšířeními)
+ * @param *lexer Ukazatel na konkrétní lexer
  * @return vrací následující token
  */
 Token get_next_token(Lexer *lexer);
 
+/**
+ * @brief Připojí znak na konec řetězce (případně zvětší pokud dosáhne řetězec své maximální délky)
+ * @param **str Adresa řetězce, ke kterému se připojí znak
+ * @param to_be_appended Znak, který se připojí na konec řetězce
+ * @param *str_size Maximální velikost řetězce (dynamická)
+ * @return Při úspěšném připojení (případně realokace řetězce) ERR_OK, jinak ERR_INTERNAL
+ */
 int append_char(char **str, char to_be_appended, unsigned int *str_size);
 
+/**
+ * @brief Vyčistí veškerou paměť využívanou lexerem (včetně ukládaného lexému, tabulky symbolů a ostatních struktur)
+ * @param **lexer_addr Adresa lexeru, který se má uvolnit
+ */
 void lexer_cleanup(Lexer **lexer_addr);
 
+/**
+ * @brief Vytvoří hotový token
+ * @param type Konkrétní druh tokenu
+ * @param *value Aktuální lexém (pouze u klíčových slov/identifikátorů a čísel)
+ * @param line Aktuánlí řádek, na kterém se token nachází
+ * @return Hotový konkrétní token (případně chybový)
+ */
 Token create_token(TokenType type, char *value, unsigned int line);
 
+/**
+ * @brief Pomocná funkce pro určení konkrétního klíčového slova
+ * @param *str Lexém, u kterého se jedná o klíčové slovo
+ * @return Konkrétní druh tokenu daného klíčového slova
+ */
 TokenType which_keyword(char *str);
 
+/**
+ * @brief Funkce pro rozpoznání platné escape sekvence
+ * @param input Znak po zpětném lomítku u sekvence (např. \t = t)
+ * @param *resolved Konkrétní rozpoznaný znak ekvivalentní k dané sekvenci (např. \t = tabulátor)
+ * @return true pokud byla zadaná escape sekvence platná, jinak false
+ */
 bool is_valid_escape_sequence(char input, char *resolved);
 
 #endif
