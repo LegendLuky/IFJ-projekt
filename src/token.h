@@ -64,21 +64,21 @@ typedef enum {
     TOKEN_DEDENT, /**< Snížení úrovně odsazení */
 
     // Chybové stavy z lexeru
-    TOKEN_ERROR,
-    INDENT_ERROR,
-    INTERNAL_ERROR,
+    TOKEN_ERROR,    /**< Chyba v tokenu == lexikální chyba */
+    INDENT_ERROR,   /**< Chyba v odsazení == syntaktická chyba */
+    INTERNAL_ERROR, /**< Interní chyba překladače nastalá v lexeru */
 
     // Interní token pouze pro precedenční parser
-    TOKEN_SUB_UNARY, /**< Unární operace minus */
+    TOKEN_SUB_UNARY /**< Unární operace minus */
 } TokenType;
 
 /**
  * @brief Struktura reprezentující jeden token načtený scannerem
  */
 typedef struct {
-    TokenType type; /**< Přesný typ tokenu */
-    char *value;    /**< Textová hodnota pro identifikátory nebo literály */
-    int line;       /**< Číslo řádku ve zdrojovém kódu na kterém se token nachází */
+    TokenType type;    /**< Přesný typ tokenu */
+    char *value;       /**< Textová hodnota pro identifikátory nebo literály */
+    unsigned int line; /**< Číslo řádku ve zdrojovém kódu na kterém se token nachází */
 } Token;
 
 #endif
