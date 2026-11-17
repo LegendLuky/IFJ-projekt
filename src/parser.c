@@ -665,13 +665,7 @@ static ErrorCode parse_statement(AstNode **out_node) {
                 return res;
             }
 
-            // Pokud nastalo volání funkce, předáme ho rovnou jako příkaz bez obálky
-            if (expression_node->type == AST_CALL) {
-                *out_node = expression_node;
-                return ERR_OK;
-            }
-
-            // Jinak jde o klasický výraz, který obalíme do AST_EXPR_STMT
+            // Výraz nebo volání obalíme do AST_EXPR_STMT
             AstNode *statement = ast_new(AST_EXPR_STMT, current_token.line);
             if (statement == NULL) {
                 ast_free(expression_node);
