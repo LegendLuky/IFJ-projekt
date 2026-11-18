@@ -10,7 +10,6 @@
 #include "error.h"
 #include "symtable.h"
 #include <stdbool.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -344,6 +343,16 @@ static AstNode *find_function_node(AstNode *program, char *key);
  */
 static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_function, TData *table_function);
 
+/**
+ * @brief Zjistí, zda se z daného uzlu AST dá přes volání funkcí dostat k volání cílové funkce
+ *
+ * @param context Kontext sémantické analýzy
+ * @param node Uzel od kterého prohledáváme
+ * @param target Funkce jejíž volání se hledá
+ * @return true pokud se k volání dostat dá, false pokud ne
+ */
+static bool reaches(SemContext *context, AstNode *node, AstNode *target);
+
 // ############################################################
 // #                                                          #
 // #              IMPLEMENTACE STATIC FUNKCÍ                  #
@@ -488,7 +497,6 @@ static ErrorCode tb_result_to_err(TB_result result) {
     }
 
     // TABLE_ERR_ALLOC, TABLE_ERR_FULL a TABLE_ERR_INVALID_ARG
-    printf("yo1\n");
     return ERR_INTERNAL;
 }
 
@@ -496,7 +504,6 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
     // kontrola předaných argumentů
     if (function == NULL || table == NULL || *table == NULL ||
         (function->type != AST_FUNC && function->type != AST_MAIN_FUNC)) {
-        printf("yo2\n");
         return ERR_INTERNAL;
     }
 
@@ -517,7 +524,6 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
         param_types = malloc(param_count * sizeof(DataType));
 
         if (param_types == NULL) {
-            printf("yo3\n");
             return ERR_INTERNAL;
         }
 
@@ -540,7 +546,6 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
 static ErrorCode register_all_functions(TTable **table, AstNode *program) {
     // zkontrolujeme argumenty
     if (program == NULL || program->type != AST_PROGRAM) {
-        printf("yo4\n");
         return ERR_INTERNAL;
     }
 
@@ -584,7 +589,6 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
 
 static ErrorCode scope_push(ScopeStack *stack) {
     if (stack == NULL) {
-        printf("yo5\n");
         return ERR_INTERNAL;
     }
 
@@ -602,7 +606,6 @@ static ErrorCode scope_push(ScopeStack *stack) {
         TTable **new_tables = realloc(stack->tables, new_capacity * sizeof(TTable *));
 
         if (new_tables == NULL) {
-            printf("67");
             return ERR_INTERNAL;
         }
 
@@ -613,7 +616,6 @@ static ErrorCode scope_push(ScopeStack *stack) {
     // vytvoříme novou tabulku
     TTable *table = table_ctor(8);
     if (table == NULL) {
-        printf("yo6\n");
         return ERR_INTERNAL;
     }
 
@@ -651,7 +653,6 @@ static void scope_destroy(ScopeStack *stack) {
 static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool is_mutable) {
     if (stack == NULL || stack->count == 0 || key == NULL || type == TYPE_ANY || type == TYPE_NONE ||
         type == TYPE_UNDEFINED) {
-        printf("yo7\n");
         return ERR_INTERNAL;
     }
 
@@ -662,7 +663,6 @@ static ErrorCode scope_declare(ScopeStack *stack, char *key, DataType type, bool
 
 static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
     if (stack == NULL || key == NULL || output == NULL) {
-        printf("yo8\n");
         return ERR_INTERNAL;
     }
 
@@ -682,7 +682,6 @@ static ErrorCode scope_lookup(ScopeStack *stack, char *key, TData *output) {
 
 static ErrorCode wrap_int2double(AstNode **int_node) {
     if (int_node == NULL || *int_node == NULL || (*int_node)->data_type != TYPE_INT) {
-        printf("yo9\n");
         return ERR_INTERNAL;
     }
 
@@ -690,7 +689,6 @@ static ErrorCode wrap_int2double(AstNode **int_node) {
     AstNode *double_node = ast_new(AST_INT2DOUBLE, (*int_node)->line);
 
     if (double_node == NULL) {
-        printf("yo10\n");
         return ERR_INTERNAL;
     }
 
@@ -767,7 +765,6 @@ static ErrorCode analyze_call_args(SemContext *context, AstNode *call, int param
 
 static ErrorCode analyze_call(SemContext *context, AstNode *call) {
     if (context == NULL || call == NULL || call->type != AST_CALL) {
-        printf("yo11\n");
         return ERR_INTERNAL;
     }
 
@@ -809,7 +806,6 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
         // volaná funkce se právě analyzuje, funkce které ji zavolaly rekurzí musí mít explicitní návratový typ
         if (table_function != NULL && table_function->function_state == FUNC_IN_PROGRESS) {
             if (ast_function == NULL) {
-                printf("yo12\n");
                 return ERR_INTERNAL;
             }
 
@@ -840,7 +836,6 @@ static ErrorCode analyze_call(SemContext *context, AstNode *call) {
 
 static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
     if (context == NULL || expr == NULL || *expr == NULL) {
-        printf("yo13\n");
         return ERR_INTERNAL;
     }
 
@@ -961,7 +956,6 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
         return analyze_call(context, node);
     }
 
-    printf("yo14\n");
     return ERR_INTERNAL;
 }
 
@@ -988,7 +982,6 @@ static ErrorCode check_and_convert(AstNode **expr, DataType target) {
 
 static ErrorCode analyze_condition(SemContext *context, AstNode **condition) {
     if (condition == NULL || *condition == NULL || context == NULL) {
-        printf("yo15\n");
         return ERR_INTERNAL;
     }
 
@@ -1007,7 +1000,6 @@ static ErrorCode analyze_condition(SemContext *context, AstNode **condition) {
 
 static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
     if (context == NULL || stmt == NULL) {
-        printf("yo16\n");
         return ERR_INTERNAL;
     }
 
@@ -1116,7 +1108,6 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
         // lokální ukazatel pro jednodušší zápis
         AstNode *function = context->current_function;
         if (function == NULL) {
-            printf("yo17\n");
             return ERR_INTERNAL;
         }
 
@@ -1160,14 +1151,12 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
         stmt->data_type = function->data_type;
         return ERR_OK;
     }
-    printf("ast_func_name: %s, line: %i\n", stmt->value, stmt->line);
-    printf("yo18\n");
+
     return ERR_INTERNAL;
 }
 
 static ErrorCode analyze_block(SemContext *context, AstNode *block) {
     if (context == NULL || block == NULL || block->type != AST_BLOCK) {
-        printf("yo19\n");
         return ERR_INTERNAL;
     }
 
@@ -1193,8 +1182,6 @@ static ErrorCode analyze_block(SemContext *context, AstNode *block) {
 static ErrorCode analyze_function(SemContext *context, AstNode *function) {
     if (context == NULL || function == NULL || (function->type != AST_FUNC && function->type != AST_MAIN_FUNC) ||
         function->right == NULL || function->right->type != AST_BLOCK) {
-
-        printf("yo20\n");
         return ERR_INTERNAL;
     }
 
@@ -1299,13 +1286,11 @@ static bool block_is_result_unit(AstNode *block) {
 
 static ErrorCode append_implicit_return(AstNode *last) {
     if (last == NULL) {
-        printf("yo21\n");
         return ERR_INTERNAL;
     }
     // vytvoříme nový uzel
     AstNode *node_return = ast_new(AST_RETURN, last->line);
     if (node_return == NULL) {
-        printf("yo22\n");
         return ERR_INTERNAL;
     }
 
@@ -1317,13 +1302,11 @@ static ErrorCode append_implicit_return(AstNode *last) {
 
 static ErrorCode function_return(AstNode *function) {
     if (function == NULL) {
-        printf("yo23\n");
         return ERR_INTERNAL;
     }
 
     AstNode *last = block_last_stmt(function->right);
     if (last == NULL) {
-        printf("yo24\n");
         return ERR_INTERNAL;
     }
 
@@ -1390,7 +1373,6 @@ static ErrorCode function_return(AstNode *function) {
         return append_implicit_return(last);
     }
 
-    printf("yo25\n");
     return ERR_INTERNAL;
 }
 
@@ -1409,7 +1391,6 @@ static AstNode *find_function_node(AstNode *program, char *key) {
 
 static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_function, TData *table_function) {
     if (ast_function == NULL || table_function == NULL) {
-        printf("yo26\n");
         return ERR_INTERNAL;
     }
 
@@ -1456,6 +1437,37 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
     return err;
 }
 
+static bool reaches(SemContext *context, AstNode *node, AstNode *target) {
+    if (node == NULL) {
+        return false;
+    }
+
+    if (node->type == AST_CALL) {
+        AstNode *called_function = find_function_node(context->program, node->value);
+
+        // volá se hledaná funkce, našli jsme cyklus
+        if (called_function == target) {
+            return true;
+        }
+
+        TData *data = get_data_ptr(context->functions, node->value);
+
+        // ignorujeme vestavěné, nedefinované funkce a již navštívené funkce
+        if (data != NULL && data->function_state == FUNC_PENDING) {
+            data->function_state = FUNC_IN_PROGRESS;
+
+            // pokračujeme do těla volané funkce
+            if (reaches(context, called_function->right, target)) {
+                return true;
+            }
+        }
+    }
+
+    // projdeme zbytek AST
+    return reaches(context, node->left, target) || reaches(context, node->right, target) ||
+           reaches(context, node->third, target) || reaches(context, node->next, target);
+}
+
 // ############################################################
 // #                                                          #
 // #          IMPLEMENTACE JEDINÉ VEŘEJNÉ FUNKCE              #
@@ -1464,7 +1476,6 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
 
 ErrorCode sem_analyze(AstNode *program) {
     if (program == NULL || program->type != AST_PROGRAM) {
-        printf("yo27\n");
         return ERR_INTERNAL;
     }
 
@@ -1473,14 +1484,27 @@ ErrorCode sem_analyze(AstNode *program) {
     context.functions = table_ctor(16);
 
     if (context.functions == NULL) {
-        printf("yo28\n");
         return ERR_INTERNAL;
     }
 
     // 1. průchod AST - registrování všech funkcí a kontrola @main
     ErrorCode err = register_all_functions(&context.functions, program);
 
-    // 2. průchod AST - analýza funkcí (parametrů a těl)
+    // 2. průchod AST - funkce v cyklu volání musí mít explicitní návratový typ
+    for (AstNode *function = program->left; err == ERR_OK && function != NULL; function = function->next) {
+
+        // zkontrolujeme rekurzi
+        if (function->data_type == TYPE_NONE && reaches(&context, function->right, function)) {
+            err = ERR_SEM_TYPE;
+        }
+
+        // vymažeme značky navštívení abychom mohli později opět analyzovat funkce
+        for (AstNode *function2 = program->left; err == ERR_OK && function2 != NULL; function2 = function2->next) {
+            get_data_ptr(context.functions, function2->value)->function_state = FUNC_PENDING;
+        }
+    }
+
+    // 3. průchod AST - analýza funkcí (parametrů a těl)
     if (err == ERR_OK) {
         for (AstNode *function = program->left; function != NULL; function = function->next) {
             TData *table_function = get_data_ptr(context.functions, function->value);

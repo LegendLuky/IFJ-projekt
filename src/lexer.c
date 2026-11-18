@@ -1,3 +1,4 @@
+#define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 #include "lexer.h"
 #include "ast.h"
 #include "error.h"

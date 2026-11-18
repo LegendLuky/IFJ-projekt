@@ -67,6 +67,8 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
     lexer_error = ERR_OK;
     is_token_peeked = false;
     current_lexer = lexer;
+    current_token.value = NULL;
+    lookahead_token.value = NULL;
 
     current_token = parse_get_next_token();
 
@@ -79,15 +81,23 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
         if (lexer_error != ERR_OK) {
 
             fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
-            return lexer_error;
+            res = lexer_error;
+        } else {
+            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
         }
-
-        fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line,
-                current_token.type);
-        return res;
     }
 
-    return ERR_OK;
+    // úklid hodnot tokenů
+    free(current_token.value);
+    current_token.value = NULL;
+
+    if (is_token_peeked) {
+        free(lookahead_token.value);
+        lookahead_token.value = NULL;
+        is_token_peeked = false;
+    }
+
+    return res;
 }
 
 /**
@@ -1133,10 +1143,16 @@ static ErrorCode parse_expression_or_call(AstNode **out_node) {
 // Interní funkce pro získání dalšího tokenu s kontrolou erroru z lexeru
 Token parse_get_next_token(void) {
 
+    // Uvolníme hodnotu tokenu, který opouštíme
+    free(current_token.value);
+    current_token.value = NULL;
+
     // Pokud máme načtený token dopředu, vrátíme ho
     if (is_token_peeked == true) {
         is_token_peeked = false;
-        return lookahead_token;
+        Token token = lookahead_token;      // zkopírujeme token
+        lookahead_token.value = NULL;       // lookahead už hodnotu nevlastní
+        return token;
     }
 
     // Jinak zavoláme klasicky o nový token přímo lexer
@@ -1162,11 +1178,21 @@ static Token peek_next_token(void) {
 
     // Kontrola zda nemáme uloženej token z minulého nahlédnutí
     if (is_token_peeked == false) {
-        // Pokud ne -> uložíme do paměti další token
-        lookahead_token = parse_get_next_token();
+        // Pokud ne -> čteme přímo z lexeru, parse_get_next_token by uvolnil current_token
+        lookahead_token = get_next_token(current_lexer);
+
+        // Kontrola zda lexer nevyhodil chybový token
+        if (lookahead_token.type == TOKEN_ERROR) {
+            lexer_error = ERR_LEXICAL;
+        } else if (lookahead_token.type == INDENT_ERROR) {
+            lexer_error = ERR_SYNTAX;
+        } else if (lookahead_token.type == INTERNAL_ERROR) {
+            lexer_error = ERR_INTERNAL;
+        }
+
         is_token_peeked = true;
     }
 
-    // okud ano -> vrátíme ten samý token (je možno nahlédneut pouze o jeden token dopředu)
+    // Pokud ano -> vrátíme ten samý token (je možno nahlédneut pouze o jeden token dopředu)
     return lookahead_token;
 }

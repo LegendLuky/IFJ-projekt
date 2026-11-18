@@ -204,6 +204,10 @@ static AstOp token_to_ast_op(TokenType type) {
 
 
 ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
+
+    // Výsledek při chybě, výchozí je syntaktická chyba
+    ErrorCode result = ERR_SYNTAX;
+
     // Inicializace zásobníku
     PrecStack stack;
     prec_stack_init(&stack);
@@ -217,7 +221,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
     while (true) {
         PrecItem *top_item = prec_stack_top_terminal(&stack);
         if (top_item == NULL) {
-            return ERR_SYNTAX;
+            goto cleanup;
         }
 
         TokenType input_type = current_token->type;
@@ -277,7 +281,8 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             // Posun nového tokenu na zásobník a načtení dalšího
             PrecItem new_item = {.kind = TOKEN, .type = input_type, .ast_node = node};
             if (prec_stack_push(&stack, new_item) == false) {
-                return ERR_SYNTAX;
+                ast_free(node);
+                goto cleanup;
             }
 
             *current_token = parse_get_next_token();
@@ -306,7 +311,8 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                 new_ast_node = ast_new(AST_UNARY, current_token->line);
                 if (new_ast_node == NULL) {
                     ast_free(operand_item.ast_node);
-                    return ERR_INTERNAL;
+                    result = ERR_INTERNAL;
+                    goto cleanup;
                 }
 
                 new_ast_node->op = OP_UMINUS;
@@ -317,7 +323,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
                 // Pokud na zásobníku nejsou ani 2 prvky nad '$', nemůže jít o platnou redukci
                 if (stack.top < 2) {
-                    return ERR_SYNTAX;
+                    goto cleanup;
                 }
 
                 // Podíváme se na 2 horní prvky zásobníku
@@ -333,7 +339,8 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                     // Vytvoříme samostatný uzel pro Unit literál
                     new_ast_node = ast_new(AST_UNIT_LIT, current_token->line);
                     if (new_ast_node == NULL) {
-                        return ERR_INTERNAL;
+                        result = ERR_INTERNAL;
+                        goto cleanup;
                     }
                 } else {
                     // Binární operace: "E1 operand E2" nebo závorky: "( E )"
@@ -356,12 +363,15 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                             ast_free(left_item.ast_node);
                             ast_free(operand_item.ast_node);
                             ast_free(right_item.ast_node);
-                            return ERR_SYNTAX;
+                            goto cleanup;
                         }
 
                         new_ast_node = ast_new(AST_BINARY, current_token->line);
                         if (new_ast_node == NULL) {
-                            return ERR_INTERNAL;
+                            ast_free(left_item.ast_node);
+                            ast_free(right_item.ast_node);
+                            result = ERR_INTERNAL;
+                            goto cleanup;
                         }
 
                         new_ast_node->op = token_to_ast_op(operand_item.type);  // Nastavíme typ operátoru (+, -, *, ...)
@@ -374,14 +384,15 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             // 3. Vložení výsledného zredukovaného výrazu s jeho novým AST stromem zpět na zásobník
             PrecItem expr_item = {.kind = EXPR, .type = TOKEN_EOF, .ast_node = new_ast_node};
             if (prec_stack_push(&stack, expr_item) == false) {
-                return ERR_SYNTAX;
+                ast_free(new_ast_node);
+                goto cleanup;
             }
     
         } else if (action == 'K') {
             // Úspěšné dokončení precedenční analýzy jednoho výrazu/argumentu.
             // Na zásobník se vložil koncový symbol $ (index 0) a nad ním musí ležet právě jeden zredukovaný uzel výrazu
             if (stack.top != 1 || stack.items[stack.top].kind != EXPR) {
-                return ERR_SYNTAX;
+                goto cleanup;
             }
 
             if (out_node != NULL) {
@@ -391,9 +402,16 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
         } else {
             // Chybná kombinace
-            return ERR_SYNTAX;
+            goto cleanup;
         }
     }
 
     return ERR_OK;
+
+    cleanup:
+    // Při chybě uvolníme AST uzly, které zůstaly na zásobníku
+    for (int i = stack.top; i >= 0; i--) {
+        ast_free(stack.items[i].ast_node);
+    }
+    return result;
 }
