@@ -767,17 +767,16 @@ static ErrorCode parse_variable_definition(AstNode **out_node) {
         return res;
     }
 
-    if (current_token.type != TOKEN_ASSIGN) {
-        free(var_name);
-        return ERR_SYNTAX;
-    }
-    current_token = parse_get_next_token();
-
+    // Inicializace (= výraz) je syntakticky volitelná, její absenci hlídá až sémantika
     AstNode *expression_node = NULL;
-    res = parse_expression_or_call(&expression_node);
-    if (res != ERR_OK) {
-        free(var_name);
-        return res;
+    if (current_token.type == TOKEN_ASSIGN) {
+        current_token = parse_get_next_token();
+
+        res = parse_expression_or_call(&expression_node);
+        if (res != ERR_OK) {
+            free(var_name);
+            return res;
+        }
     }
 
     AstNode *node;
