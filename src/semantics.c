@@ -1117,7 +1117,7 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
                 return ERR_SEM_TYPE;
             }
             if (function->data_type != TYPE_UNIT) {
-                return ERR_SEM_OTHER;
+                return ERR_SEM_TYPE;
             }
             stmt->data_type = TYPE_UNIT;
             return ERR_OK;

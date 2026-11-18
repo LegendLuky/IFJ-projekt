@@ -2,5 +2,5 @@ import ifj26.*
 
 @main def main(): Unit =
     var x: Double = 10
-    print(toStr(x))
+    print(x)
     print("\n")

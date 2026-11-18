@@ -1,9 +1,9 @@
 import ifj26.*
 
 @main def main(): Unit =
-    val i = 1
-    val x = 15
-    val y = 10
+    var i = 1
+    var x = 15
+    var y = 10
     
     while i < x do
         i = i + 1

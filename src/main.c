@@ -4,15 +4,7 @@
 #include <stdio.h>
 
 #include "ast.h"
-#include <stdio.h>
-#include <stdlib.h>
-
-#include "lexer.h"
-#include "parser.h"
-#include "semantics.h"
-#include <stdio.h>
-
-#include "ast.h"
+#include "codegen.h"
 #include <stdlib.h>
 
 // Pomocná funkce pro převod AstType na řetězec
@@ -193,10 +185,11 @@ int main() {
 
     lexer_cleanup(&lexer);
 
-    printf("err code: %i\n", result);
+    // printf("err code: %i\n", result);
+
     // 2. Vytištění stromu
-    printf("--- AST STROM BEFORE SEM ANALYZE---\n");
-    ast_print(ast, 0);
+    // printf("--- AST STROM BEFORE SEM ANALYZE---\n");
+    // ast_print(ast, 0);
 
     if (result != ERR_OK) {
         return result;
@@ -205,17 +198,18 @@ int main() {
     result = sem_analyze(ast);
 
     // 2. Vytištění stromu
-    printf("--- AST STROM AFTER SEM ANALYZE ---\n");
-    ast_print(ast, 0);
+    // printf("--- AST STROM AFTER SEM ANALYZE ---\n");
+    // ast_print(ast, 0);
 
-    printf("err code: %i\n", result);
+    // printf("err code: %i\n", result);
     if (result != ERR_OK) {
         return result;
     }
 
     // 3. Uvolnění paměti
+    cg_generate_from_ast(ast);
     ast_free(ast);
-    printf("Vse OK");
+    // printf("Vse OK");
 
     return 0;
 }

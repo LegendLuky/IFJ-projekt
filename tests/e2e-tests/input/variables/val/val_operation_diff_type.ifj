@@ -7,5 +7,5 @@ import ifj26.*
 
     z = x + y * z
 
-    print(toStr(z))
+    print(z)
     print("\n")
