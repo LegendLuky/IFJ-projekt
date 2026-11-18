@@ -5,5 +5,5 @@ import ifj26.*
     var y = 2.5
     var z = x / y
 
-    print(toStr(z))
+    print(z)
     print("\n")
