@@ -215,15 +215,14 @@ Token get_next_token(Lexer *lexer) {
         switch (lexer->state) {
         case START:
 
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
-                ;
             }
 
             lexer->lexem[0] = '\0';
@@ -762,8 +761,8 @@ Token get_next_token(Lexer *lexer) {
             return create_token(TOKEN_DOUBLE_LITERAL, lexer->lexem, lexer->line);
 
         case INV_STR_0:
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
@@ -799,8 +798,8 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case INV_ML_STR_0:
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
@@ -854,8 +853,8 @@ Token get_next_token(Lexer *lexer) {
             }
             break;
         case INV_ML_STR_2:
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
@@ -918,8 +917,8 @@ Token get_next_token(Lexer *lexer) {
         }
 
         case INV_STR_3:
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
@@ -946,8 +945,8 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case INV_STR_1:
-            if (!(0 <= input &&
-                  input <= 127)) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+            if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
