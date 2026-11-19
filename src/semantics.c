@@ -512,9 +512,17 @@ static ErrorCode register_function(TTable **table, AstNode *function) {
         return ERR_SEM_REDEFINITION;
     }
 
+    // explicitně uvedený návratový typ musí být platný
+    if (function->data_type == TYPE_UNDEFINED) {
+        return ERR_SEM_UNDEFINED;
+    }
+
     // počet parametrů
     int param_count = 0;
     for (AstNode *p = function->left; p != NULL; p = p->next) {
+        if (p->data_type == TYPE_UNDEFINED) {
+            return ERR_SEM_UNDEFINED;
+        }
         param_count++;
     }
 
