@@ -400,7 +400,7 @@ static ErrorCode parse_parameter_next(AstNode **out_list) {
     // Kontrola ","
     if (current_token.type == TOKEN_COMMA) {
 
-        int comma_line = current_token.line;
+        unsigned int comma_line = current_token.line;
         current_token = parse_get_next_token();
 
         // Pokud následuje uzavírací závorka -> konec parametrů s koncovou čárkou
@@ -839,6 +839,8 @@ static ErrorCode parse_parameter_type(DataType *out_type) {
         *out_type = TYPE_STRING;
     } else if (current_token.type == TOKEN_UNIT) {
         *out_type = TYPE_UNIT;
+    } else if (current_token.type == TOKEN_IDENTIFIER) {
+        *out_type = TYPE_UNDEFINED;
     } else {
         return ERR_SYNTAX; // Neplatný datový typ
     }
@@ -1105,7 +1107,7 @@ static ErrorCode parse_function_call(AstNode **out_node) {
 
     // Zpracování dalších argumentů oddělené čárkou
     while (current_token.type == TOKEN_COMMA) {
-        int comma_line = current_token.line;
+        unsigned int comma_line = current_token.line;
         current_token = parse_get_next_token(); // Přeskočíme ","
 
         // Pokud následuje uzavírací závorka -> koncová čárka argumentů

@@ -78,7 +78,7 @@ typedef enum {
 typedef struct {
     TokenType type; /**< Přesný typ tokenu */
     char *value;    /**< Textová hodnota pro identifikátory nebo literály */
-    int line;       /**< Číslo řádku ve zdrojovém kódu na kterém se token nachází */
+    unsigned int line;       /**< Číslo řádku ve zdrojovém kódu na kterém se token nachází */
 } Token;
 
 #endif
