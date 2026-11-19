@@ -13,6 +13,45 @@
 #include <stdlib.h>
 #include <string.h>
 
+// ############################################################
+// #                                                          #
+// #                 PROTOTYPY STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
+
+/**
+ * @brief Vytvoří hotový token
+ * @param type Konkrétní druh tokenu
+ * @param *value Aktuální lexém (pouze u klíčových slov/identifikátorů a čísel)
+ * @param line Aktuánlí řádek, na kterém se token nachází
+ * @return Hotový konkrétní token (případně chybový)
+ */
+static Token create_token(TokenType type, char *value, unsigned int line);
+
+/**
+ * @brief Pomocná funkce pro určení konkrétního klíčového slova
+ * @param *str Lexém, u kterého se jedná o klíčové slovo
+ * @return Konkrétní druh tokenu daného klíčového slova
+ */
+static TokenType which_keyword(char *str);
+
+/**
+ * @brief Funkce pro rozpoznání platné escape sekvence
+ * @param input Znak po zpětném lomítku u sekvence (např. \t = t)
+ * @param *resolved Konkrétní rozpoznaný znak ekvivalentní k dané sekvenci (např. \t = tabulátor)
+ * @return true pokud byla zadaná escape sekvence platná, jinak false
+ */
+static bool is_valid_escape_sequence(char input, char *resolved);
+
+/**
+ * @brief Připojí znak na konec řetězce (případně zvětší pokud dosáhne řetězec své maximální délky)
+ * @param **str Adresa řetězce, ke kterému se připojí znak
+ * @param to_be_appended Znak, který se připojí na konec řetězce
+ * @param *str_size Maximální velikost řetězce (dynamická)
+ * @return Při úspěšném připojení (případně realokace řetězce) ERR_OK, jinak ERR_INTERNAL
+ */
+static int append_char(char **str_addr, char to_be_appended, unsigned int *str_size);
+
 Lexer *lexer_init() {
     Lexer *lexer = calloc(1, sizeof(Lexer));
 
@@ -87,7 +126,7 @@ void lexer_cleanup(Lexer **lexer_addr) {
     *lexer_addr = NULL;
 }
 
-Token create_token(TokenType type, char *value, unsigned int line) {
+static Token create_token(TokenType type, char *value, unsigned int line) {
 
     Token token;
     token.type = type;
@@ -106,7 +145,7 @@ Token create_token(TokenType type, char *value, unsigned int line) {
     return token;
 }
 
-TokenType which_keyword(char *str) {
+static TokenType which_keyword(char *str) {
 
     if (str != NULL) {
 
@@ -166,7 +205,7 @@ TokenType which_keyword(char *str) {
     return INTERNAL_ERROR;
 }
 
-bool is_valid_escape_sequence(char input, char *resolved) {
+static bool is_valid_escape_sequence(char input, char *resolved) {
 
     switch (input) {
     case 'n':
@@ -190,7 +229,7 @@ bool is_valid_escape_sequence(char input, char *resolved) {
     }
 }
 
-int append_char(char **str_addr, char to_be_appended, unsigned int *str_size) {
+static int append_char(char **str_addr, char to_be_appended, unsigned int *str_size) {
 
     if (str_addr == NULL || *str_addr == NULL || str_size == NULL) {
         return ERR_INTERNAL;

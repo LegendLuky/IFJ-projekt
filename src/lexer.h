@@ -108,42 +108,9 @@ Lexer *lexer_init();
 Token get_next_token(Lexer *lexer);
 
 /**
- * @brief Připojí znak na konec řetězce (případně zvětší pokud dosáhne řetězec své maximální délky)
- * @param **str Adresa řetězce, ke kterému se připojí znak
- * @param to_be_appended Znak, který se připojí na konec řetězce
- * @param *str_size Maximální velikost řetězce (dynamická)
- * @return Při úspěšném připojení (případně realokace řetězce) ERR_OK, jinak ERR_INTERNAL
- */
-int append_char(char **str, char to_be_appended, unsigned int *str_size);
-
-/**
  * @brief Vyčistí veškerou paměť využívanou lexerem (včetně ukládaného lexému, tabulky symbolů a ostatních struktur)
  * @param **lexer_addr Adresa lexeru, který se má uvolnit
  */
 void lexer_cleanup(Lexer **lexer_addr);
-
-/**
- * @brief Vytvoří hotový token
- * @param type Konkrétní druh tokenu
- * @param *value Aktuální lexém (pouze u klíčových slov/identifikátorů a čísel)
- * @param line Aktuánlí řádek, na kterém se token nachází
- * @return Hotový konkrétní token (případně chybový)
- */
-Token create_token(TokenType type, char *value, unsigned int line);
-
-/**
- * @brief Pomocná funkce pro určení konkrétního klíčového slova
- * @param *str Lexém, u kterého se jedná o klíčové slovo
- * @return Konkrétní druh tokenu daného klíčového slova
- */
-TokenType which_keyword(char *str);
-
-/**
- * @brief Funkce pro rozpoznání platné escape sekvence
- * @param input Znak po zpětném lomítku u sekvence (např. \t = t)
- * @param *resolved Konkrétní rozpoznaný znak ekvivalentní k dané sekvenci (např. \t = tabulátor)
- * @return true pokud byla zadaná escape sekvence platná, jinak false
- */
-bool is_valid_escape_sequence(char input, char *resolved);
 
 #endif
