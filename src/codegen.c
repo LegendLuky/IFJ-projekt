@@ -79,6 +79,8 @@ static void cg_return(void);
 
 /**
  * @brief Vygeneruje instrukci pro zavolání funkce podle návěstí 
+ *
+ * @param func_name Název návěští volané funkce
  */
 static void cg_call(const char *func_name);
 
@@ -91,6 +93,8 @@ static void cg_print_escaped_string(const char *str);
 
 /**
  * @brief Založí proměnnou v lokálním rámci
+ *
+ * @param var_name Název deklarované proměnné
  */
 static void cg_var_declare(const char *var_name);
 
@@ -111,22 +115,30 @@ static long long cg_filter_int_literal(const char *str);
 static double cg_filter_double_literal(const char *str);
 
 /**
- * @brief Vloží celočíselnou hodnotu na vrchol zásobníku 
+ * @brief Vloží celočíselnou hodnotu na vrchol zásobníku
+ *
+ * @param value Celočíselná hodnota k vložení
  */
 static void cg_push_int(long long value);
 
 /**
  * @brief Vloží desetinnou hodnotu na vrchol zásobníku
+ *
+ * @param value Desetinná hodnota k vložení
  */
 static void cg_push_double(double value);
 
 /**
  * @brief Vloží řetězec na vrchol zásobníku
+ *
+ * @param str Ukazatel na vkládaný řetězec
  */
 static void cg_push_string(const char *str);
 
 /**
  * @brief Vloží proměnnou na vrchol zásobníku
+ *
+ * @param var_name Název proměnné v lokálním rámci
  */
 static void cg_push_var(const char *var_name);
 
@@ -137,6 +149,8 @@ static void cg_push_nil(void);
 
 /**
  * @brief Vyjme výsledek z vrcholu zásobníku a vloží ho do proměnné
+ *
+ * @param var_name Název cílové proměnné v lokálním rámci
  */
 static void cg_pops_var(const char *var_name);
 
@@ -217,16 +231,22 @@ static void cg_int2floats(void);
 
 /**
  * @brief Vytvoří textové návěští pro skoky
+ *
+ * @param label_name Název vytvářeného návěští
  */
 static void cg_label(const char *label_name);
 
 /**
  * @brief Vygeneruje nepodmíněný skok na zadané návěští
+ *
+ * @param label_name Název cílového návěští
  */
 static void cg_jump(const char *label_name);
 
 /**
  * @brief Vygeneruje podmíněný skok na návěští pokud není splněna podmínka
+ *
+ * @param label_name Název cílového návěští při nesplnění podmínky
  */
 static void cg_jump_if_false(const char *label_name);
 
@@ -1002,7 +1022,7 @@ static bool cg_gen_function(AstNode *func) {
     return true;
 }
 
-int cg_generate_from_ast(AstNode *root) {
+ErrorCode cg_generate_from_ast(AstNode *root) {
     if(root == NULL) {
         return ERR_OK;
     }
@@ -1018,7 +1038,6 @@ int cg_generate_from_ast(AstNode *root) {
     return ERR_OK;
 }
 
-// Průchod AST 
 static void cg_gen_node(AstNode *node) {
     if(node == NULL) {
         return;
