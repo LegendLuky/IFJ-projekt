@@ -1,8 +1,14 @@
+/**
+ * @file token.h
+ *
+ * @brief Hlavičkový soubor definující strukturu tokenu
+ * @author Lukáš Zwetz (xzwetzl00), Ondřej Švorčík (xsvorco00)
+ */
+
 #ifndef TOKEN_H
 #define TOKEN_H
 
 /**
- * @enum TokenType
  * @brief Výčet všech typů tokenů pro lexikální analyzátor
  */
 typedef enum {

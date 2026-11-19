@@ -1,3 +1,10 @@
+/**
+ * @file indent_stack.c
+ *
+ * @brief Hlavní soubor implementující zásobník odsazení pro lexer
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
+
 #include "indent_stack.h"
 #include "error.h"
 #include <stdlib.h>

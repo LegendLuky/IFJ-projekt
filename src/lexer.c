@@ -1,3 +1,9 @@
+/**
+ * @file lexer.c
+ *
+ * @brief Hlavní soubor implmenetující lexikální analyzátor
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
 #define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 #include "lexer.h"
 #include "ast.h"
@@ -67,17 +73,17 @@ void lexer_cleanup(Lexer **lexer_addr) {
         return;
     }
 
-    Lexer *lexer = *lexer_addr;
+    Lexer *lexer = *lexer_addr; // vytvoříme si alias pro jednodušší odkazování
 
-    indent_stack_cleanup(&(lexer->indent_stack));
-    token_queue_cleanup(&(lexer->token_queue));
+    indent_stack_cleanup(&(lexer->indent_stack)); // vyčistíme zásobník odsazení
+    token_queue_cleanup(&(lexer->token_queue));   // vyčistíme frontu tokenů
 
-    free(lexer->lexem);
+    free(lexer->lexem); // uvolníme paměť ukládaného lexému
     lexer->lexem = NULL;
 
-    table_dtor(&(lexer->keyword_table));
+    table_dtor(&(lexer->keyword_table)); // vyčistíme tabulku klíčových slov
 
-    free(lexer);
+    free(lexer); // nakonec uvolníme samotný lexer
     *lexer_addr = NULL;
 }
 
@@ -90,6 +96,7 @@ Token create_token(TokenType type, char *value, unsigned int line) {
         token.value = NULL;
     } else {
         token.value = strdup(value);
+
         if (token.value == NULL) {
             token.type = INTERNAL_ERROR;
         }
@@ -100,15 +107,16 @@ Token create_token(TokenType type, char *value, unsigned int line) {
 }
 
 TokenType which_keyword(char *str) {
+
     if (str != NULL) {
 
         switch (str[0]) {
-
+            // porovnáváme klíčová slova podle společného prefixu, následně podle prvního neshodného znaku
         case 'd':
             switch (str[1]) {
             case 'e':
                 return TOKEN_DEF;
-            case 'o': // do
+            case 'o':
                 return TOKEN_DO;
             }
             break;
@@ -176,29 +184,38 @@ bool is_valid_escape_sequence(char input, char *resolved) {
     case '"':
         *resolved = '"';
         return true;
+    // pokud nebyla žádná shoda, jedná se o neplatnou escape sekvenci
     default:
         return false;
     }
 }
 
-int append_char(char **str, char to_be_appended, unsigned int *str_size) {
+int append_char(char **str_addr, char to_be_appended, unsigned int *str_size) {
 
-    unsigned int current_len = strlen(*str);
+    if (str_addr == NULL || *str_addr == NULL || str_size == NULL) {
+        return ERR_INTERNAL;
+    }
 
-    if (current_len >= *str_size - 1) {
+    char *str = *str_addr; // vytvoříme si alias, pro jednodušší odkazování
 
-        char *temp = realloc(*str, *str_size + 10);
+    unsigned int current_len = (unsigned int)strlen(str); // uložíme si délku aktuálního lexému
+
+    if (current_len >= *str_size - 1) { // pokud délka lexému dosáhla maximální velikosti
+
+        char *temp = realloc(str, *str_size + 10);
 
         if (temp == NULL) {
             return ERR_INTERNAL;
         }
 
-        *str = temp;
-        *str_size += 10;
+        // pokud se realloc povedl
+        *str_addr = temp; // přepojíme ukazatel
+        str = temp;       // přepojíme také alias
+        *str_size += 10;  // přepíšeme maximální velikost
     }
 
-    (*str)[current_len] = to_be_appended;
-    (*str)[current_len + 1] = '\0';
+    str[current_len] = to_be_appended; // připojíme znak
+    str[current_len + 1] = '\0';       // za něj přidáme ukončující znak
     return ERR_OK;
 }
 
@@ -215,9 +232,9 @@ Token get_next_token(Lexer *lexer) {
         switch (lexer->state) {
         case START:
 
-            if (!(0 <= input && input <= 127) &&
-                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
-                // znak i tak přidáme, pro snazší nalezení chyby při ladění
+            if (!(0 <= input && input <= 127) && input != EOF) {
+                // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii znak i tak přidáme,
+                // pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
@@ -225,7 +242,7 @@ Token get_next_token(Lexer *lexer) {
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
-            lexer->lexem[0] = '\0';
+            lexer->lexem[0] = '\0'; // v počátečním stavu si vždy vyprázdníme buffer pro ukládání lexému
 
             if (lexer->line_empty && input != '/' && input != ' ' && input != '\t' && input != '\n' && input != EOF) {
                 // jakmile se načte první nebílý znak, vyhodnotí se nejdříve odsazení
@@ -238,13 +255,13 @@ Token get_next_token(Lexer *lexer) {
             switch (input) {
             case '\t':
                 if (lexer->line_empty) {
-                    lexer->tab_on_start = true;
+                    lexer->tab_on_start = true; // kontrola pro tab na začátku potenciálně neprázdného řádku
                 }
                 break;
 
             case ' ':
                 if (lexer->line_empty) {
-                    lexer->indent_count++;
+                    lexer->indent_count++; // počítání odsazení pro porvnání aktuální úrovně
                 }
                 break;
 
@@ -285,7 +302,7 @@ Token get_next_token(Lexer *lexer) {
                 break;
 
             case EOF:
-                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                ungetc(input, stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
                 lexer->state = L_EOF;
                 break;
 
@@ -362,7 +379,7 @@ Token get_next_token(Lexer *lexer) {
         case L_EOF:
             lexer->indent_count = 0;
             if (lexer->indent_count < lexer->indent_stack.top->value) {
-                ungetc(input, stdin);
+                ungetc(input, stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
                 lexer->state = DEDENT;
                 break;
             }
@@ -389,7 +406,7 @@ Token get_next_token(Lexer *lexer) {
             if (lexer->line_empty) {
                 return create_token(TOKEN_EOF, NULL, lexer->line);
             } else {
-                ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
+                ungetc(input, stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
                 lexer->state = L_EOF;
                 return create_token(TOKEN_EOL, NULL, lexer->line);
             }
@@ -981,7 +998,7 @@ Token get_next_token(Lexer *lexer) {
             if (input == '\n') {
                 lexer->state = L_EOL;
             } else if (input == EOF) {
-                ungetc(input, stdin);
+                ungetc(input, stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
                 lexer->state = L_EOF;
             }
             break;
@@ -1054,7 +1071,7 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = L_EOL;
             } else if (input == EOF) {
                 ungetc(input,
-                       stdin); // pokud jsme načetli EOF, musíme znak vrátit, abychom po přechodu nečetli mimo soubor
+                       stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
 
                 lexer->state = L_EOL_EOF;
             } else if (input == '/') {
@@ -1078,7 +1095,7 @@ Token get_next_token(Lexer *lexer) {
             if (input == '\n') {
                 lexer->state = L_EOL;
             } else if (input == EOF) {
-                ungetc(input, stdin);
+                ungetc(input, stdin); // vrátíme EOF do vstupního proudu abychom nečetli mimo soubor
                 lexer->state = L_EOL_EOF;
             }
             break;

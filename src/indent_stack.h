@@ -1,3 +1,10 @@
+/**
+ * @file indent_stack.h
+ *
+ * @brief Hlavičkový soubor obsahující veřejné funkce pro zásobník odsazení
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
+
 #ifndef INDENT_STACK_H
 #define INDENT_STACK_H
 

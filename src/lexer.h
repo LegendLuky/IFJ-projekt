@@ -1,3 +1,10 @@
+/**
+ * @file lexer.h
+ *
+ * @brief Hlavičkový soubor obsahující veřejné a statické funkce pro lexer
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
+
 #ifndef LEXER_H
 #define LEXER_H
 #include "indent_stack.h"
