@@ -8,9 +8,9 @@
 #define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 
 #include "expression_parser.h"
-#include "parser.h"
-#include "error.h"
 #include "ast.h"
+#include "error.h"
+#include "parser.h"
 
 #include <stdbool.h>
 #include <string.h>
@@ -21,34 +21,32 @@
  * @brief Typ prvku uloženého na precedenčním zásobníku
  */
 typedef enum {
-    TOKEN,  /**< Terminální symbol (token ze scanneru) */
-    EXPR    /**< Neterminální symbol (zredukovaný podvýraz) */
+    TOKEN, /**< Terminální symbol (token ze scanneru) */
+    EXPR   /**< Neterminální symbol (zredukovaný podvýraz) */
 } ItemKind;
 
 /**
  * @brief Položka precedenčního zásobníku
  */
 typedef struct {
-    ItemKind kind;      /**< TOKEN / EXPR */
-    TokenType type;     /**< Typ tokenu (u terminálu) */
-    AstNode *ast_node;  /**< Ukazatel na uzel AST */
+    ItemKind kind;     /**< TOKEN / EXPR */
+    TokenType type;    /**< Typ tokenu (u terminálu) */
+    AstNode *ast_node; /**< Ukazatel na uzel AST */
 } PrecItem;
 
 /**
  * @brief Zásobník pro vyhodnocení výrazu
  */
 typedef struct {
-    PrecItem items[MAX_STACK];  /**< Pole prvků zásobníku */
-    int top;                    /**< Index vrcholu zásobníku */
+    PrecItem items[MAX_STACK]; /**< Pole prvků zásobníku */
+    int top;                   /**< Index vrcholu zásobníku */
 } PrecStack;
 
 /**
  * @brief Inicializuje prázdný precedenční zásobník
  * @param stack Ukazatel na zásobník
  */
-static void prec_stack_init(PrecStack *stack) {
-    stack->top = -1;
-}
+static void prec_stack_init(PrecStack *stack) { stack->top = -1; }
 
 /**
  * @brief Vloží prvek na vrchol precedenčního zásobníku
@@ -69,9 +67,7 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
  * @param stack Ukazatel na zásobník
  * @return Odebraný prvek z vrcholu zásobníku
  */
-static PrecItem prec_stack_pop(PrecStack *stack) {
-    return stack->items[(stack->top)--];
-}
+static PrecItem prec_stack_pop(PrecStack *stack) { return stack->items[(stack->top)--]; }
 
 /**
  * @brief Najde nejvrchnější terminál (TOKEN) na zásobníku
@@ -87,28 +83,25 @@ static PrecItem *prec_stack_top_terminal(PrecStack *stack) {
     return NULL;
 }
 
-
-
 /**
  * @brief Indexy řádků a sloupců precedenční tabulky
  */
 typedef enum {
-    PT_ID,          /**< Identifikátor nebo literál */
-    PT_SUB_UNARY,   /**< Unární mínus */
-    PT_MUL_DIV,     /**< Násobení a dělení (*, /) */
-    PT_ADD_SUB,     /**< Sčítání a odčítání (+, -) */
-    PT_REL,         /**< Relační operátory (<, <=, >, >=, ==, !=) */
-    PT_LBRACKET,    /**< Levá závorka "(" */
-    PT_RBRACKET,    /**< Pravá závorka ")" */
-    PT_END          /**< Konec výrazu ($) */
+    PT_ID,        /**< Identifikátor nebo literál */
+    PT_SUB_UNARY, /**< Unární mínus */
+    PT_MUL_DIV,   /**< Násobení a dělení (*, /) */
+    PT_ADD_SUB,   /**< Sčítání a odčítání (+, -) */
+    PT_REL,       /**< Relační operátory (<, <=, >, >=, ==, !=) */
+    PT_LBRACKET,  /**< Levá závorka "(" */
+    PT_RBRACKET,  /**< Pravá závorka ")" */
+    PT_END        /**< Konec výrazu ($) */
 } PrecIndex;
-
 
 // Precedenční tabulka
 
 // Pro kombinaci $ a ')' nebo $ a '$' je nastavena akce K.
-// Pokud při vyhodnocování argumentu funkce (např. foo(a, b)) narazíme na pravou závorku ')' 
-// nebo čárku ',', precedenční parser to vyhodnotí jako konec výrazu. Akce 'K' zkontroluje, 
+// Pokud při vyhodnocování argumentu funkce (např. foo(a, b)) narazíme na pravou závorku ')'
+// nebo čárku ',', precedenční parser to vyhodnotí jako konec výrazu. Akce 'K' zkontroluje,
 // že na zásobníku zůstal jediný zredukovaný výraz EXPR, a vrátí řízení rekurzivnímu parseru.
 
 //     |   i      u-     * /      + -       rel         (       )       $
@@ -123,15 +116,10 @@ typedef enum {
 // $   |   <      <       <        <         <          <       OK      OK
 
 static const char prec_table[8][8] = {
-    { 'E', 'E', '>', '>', '>', 'E', '>', '>' },
-    { '<', '<', '>', '>', '>', '<', '>', '>' },
-    { '<', '<', '>', '>', '>', '<', '>', '>' },
-    { '<', '<', '<', '>', '>', '<', '>', '>' },
-    { '<', '<', '<', '<', 'E', '<', '>', '>' },
-    { '<', '<', '<', '<', '<', '<', '=', 'E' },
-    { '<', 'E', '>', '>', '>', 'E', '>', '>' },
-    { '<', '<', '<', '<', '<', '<', 'K', 'K' }
-};
+    {'E', 'E', '>', '>', '>', 'E', '>', '>'}, {'<', '<', '>', '>', '>', '<', '>', '>'},
+    {'<', '<', '>', '>', '>', '<', '>', '>'}, {'<', '<', '<', '>', '>', '<', '>', '>'},
+    {'<', '<', '<', '<', 'E', '<', '>', '>'}, {'<', '<', '<', '<', '<', '<', '=', 'E'},
+    {'<', 'E', '>', '>', '>', 'E', '>', '>'}, {'<', '<', '<', '<', '<', '<', 'K', 'K'}};
 
 /**
  * @brief Převede typ tokenu ze scanneru na index do precedenční tabulky
@@ -140,33 +128,33 @@ static const char prec_table[8][8] = {
  */
 static PrecIndex token_to_pt_index(TokenType type) {
     switch (type) {
-        case TOKEN_MUL:
-        case TOKEN_DIV:
-            return PT_MUL_DIV;
-        case TOKEN_ADD:
-        case TOKEN_SUB:
-            return PT_ADD_SUB;
-        case TOKEN_SUB_UNARY:
-            return PT_SUB_UNARY;
-        case TOKEN_LT:
-        case TOKEN_LTE:
-        case TOKEN_GT:
-        case TOKEN_GTE:
-        case TOKEN_EQ:
-        case TOKEN_NEQ:
-            return PT_REL;
-        case TOKEN_IDENTIFIER:
-        case TOKEN_INT_LITERAL:
-        case TOKEN_DOUBLE_LITERAL:
-        case TOKEN_STRING_LITERAL:
-            return PT_ID;
-        case TOKEN_LBRACKET:
-            return PT_LBRACKET;
-        case TOKEN_RBRACKET:
-            return PT_RBRACKET;
-        default:
-            // Všechny ostatní tokeny (TOKEN_COMMA, TOKEN_EOL, TOKEN_SEMICOLON atd.)
-            return PT_END;
+    case TOKEN_MUL:
+    case TOKEN_DIV:
+        return PT_MUL_DIV;
+    case TOKEN_ADD:
+    case TOKEN_SUB:
+        return PT_ADD_SUB;
+    case TOKEN_SUB_UNARY:
+        return PT_SUB_UNARY;
+    case TOKEN_LT:
+    case TOKEN_LTE:
+    case TOKEN_GT:
+    case TOKEN_GTE:
+    case TOKEN_EQ:
+    case TOKEN_NEQ:
+        return PT_REL;
+    case TOKEN_IDENTIFIER:
+    case TOKEN_INT_LITERAL:
+    case TOKEN_DOUBLE_LITERAL:
+    case TOKEN_STRING_LITERAL:
+        return PT_ID;
+    case TOKEN_LBRACKET:
+        return PT_LBRACKET;
+    case TOKEN_RBRACKET:
+        return PT_RBRACKET;
+    default:
+        // Všechny ostatní tokeny (TOKEN_COMMA, TOKEN_EOL, TOKEN_SEMICOLON atd.)
+        return PT_END;
     }
 }
 
@@ -177,31 +165,30 @@ static PrecIndex token_to_pt_index(TokenType type) {
  */
 static AstOp token_to_ast_op(TokenType type) {
     switch (type) {
-        case TOKEN_ADD: 
-            return OP_ADD;
-        case TOKEN_SUB: 
-            return OP_SUB;
-        case TOKEN_MUL: 
-            return OP_MUL;
-        case TOKEN_DIV: 
-            return OP_DIV;
-        case TOKEN_EQ:  
-            return OP_EQ;
-        case TOKEN_NEQ: 
-            return OP_NEQ;
-        case TOKEN_LT:  
-            return OP_LT;
-        case TOKEN_GT:  
-            return OP_GT;
-        case TOKEN_LTE: 
-            return OP_LTE;
-        case TOKEN_GTE: 
-            return OP_GTE;
-        default:        
-            return OP_NONE;
+    case TOKEN_ADD:
+        return OP_ADD;
+    case TOKEN_SUB:
+        return OP_SUB;
+    case TOKEN_MUL:
+        return OP_MUL;
+    case TOKEN_DIV:
+        return OP_DIV;
+    case TOKEN_EQ:
+        return OP_EQ;
+    case TOKEN_NEQ:
+        return OP_NEQ;
+    case TOKEN_LT:
+        return OP_LT;
+    case TOKEN_GT:
+        return OP_GT;
+    case TOKEN_LTE:
+        return OP_LTE;
+    case TOKEN_GTE:
+        return OP_GTE;
+    default:
+        return OP_NONE;
     }
 }
-
 
 ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
@@ -232,12 +219,12 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
             PrecItem stack_top = stack.items[stack.top];
 
-
             // Operace je unární, pokud na vrcholu zásobníku neleží:
             //  zredukovaný výraz (EXPR)
             //  ještě nezredukovaný literál/identifikátor (PT_ID)
             //  pravá závorka ')'
-            if (stack_top.kind != EXPR && token_to_pt_index(stack_top.type) != PT_ID && stack_top.type != TOKEN_RBRACKET) {
+            if (stack_top.kind != EXPR && token_to_pt_index(stack_top.type) != PT_ID &&
+                stack_top.type != TOKEN_RBRACKET) {
                 input_type = TOKEN_SUB_UNARY;
             }
         }
@@ -253,7 +240,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
         if (action == '<' || action == '=') {
 
             AstNode *node = NULL;
-            
+
             // Vytvoření uzlů pro terminály (literály a identifikátory)
             if (current_token->type == TOKEN_INT_LITERAL) {
                 node = ast_new(AST_INT_LIT, current_token->line);
@@ -287,7 +274,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
             *current_token = parse_get_next_token();
 
-        // 2. Redukce - nahradíme výraz jedním obecným uzlem EXPR
+            // 2. Redukce - nahradíme výraz jedním obecným uzlem EXPR
         } else if (action == '>') {
             AstNode *new_ast_node = NULL;
 
@@ -298,12 +285,9 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                 PrecItem item = prec_stack_pop(&stack); // Popneme 1 prvek (i)
                 new_ast_node = item.ast_node;           // Uzel vytvořený při Shiftu předáme dál
 
-            
-            
-            } else if (stack.top >= 2 &&
-                       stack.items[stack.top].kind == EXPR &&
+            } else if (stack.top >= 2 && stack.items[stack.top].kind == EXPR &&
                        stack.items[stack.top - 1].type == TOKEN_SUB_UNARY) {
-                
+
                 // Redukce unárního minus (-E)
                 PrecItem operand_item = prec_stack_pop(&stack); // popneme EXPR
                 prec_stack_pop(&stack);                         // popneme TOKEN_SUB_UNARY
@@ -317,7 +301,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
                 new_ast_node->op = OP_UMINUS;
                 new_ast_node->left = operand_item.ast_node;
-            
+
             } else {
                 // Redukce složitějších výrazů (operace o 3 prvcích nebo Unit literál)
 
@@ -327,15 +311,15 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                 }
 
                 // Podíváme se na 2 horní prvky zásobníku
-                PrecItem first_item = stack.items[stack.top];         // Na vrcholu očekáváme ')'
-                PrecItem second_item = stack.items[stack.top - 1];  // Pod ní očekáváme '(' nebo EXPR
+                PrecItem first_item = stack.items[stack.top];      // Na vrcholu očekáváme ')'
+                PrecItem second_item = stack.items[stack.top - 1]; // Pod ní očekáváme '(' nebo EXPR
 
                 // Speciální případ: Literál Unit -> ()
                 // Pokud jsou na zásobníku dvě závorky hned u sebe '(' a ')'
                 if (first_item.type == TOKEN_RBRACKET && second_item.type == TOKEN_LBRACKET) {
                     prec_stack_pop(&stack); // Popneme ')'
                     prec_stack_pop(&stack); // Popneme '('
-                    
+
                     // Vytvoříme samostatný uzel pro Unit literál
                     new_ast_node = ast_new(AST_UNIT_LIT, current_token->line);
                     if (new_ast_node == NULL) {
@@ -347,19 +331,20 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
                     // Popneme 3 prvky
                     PrecItem right_item = prec_stack_pop(&stack);   // Popneme pravý E nebo ')'
-                    PrecItem operand_item = prec_stack_pop(&stack);      // Popneme operátor (nebo E)
+                    PrecItem operand_item = prec_stack_pop(&stack); // Popneme operátor (nebo E)
                     PrecItem left_item = prec_stack_pop(&stack);    // Popneme levý E nebo '('
 
                     // Redukce závorek: ( E ) -> E
-                    if (operand_item.kind == EXPR && left_item.type == TOKEN_LBRACKET && right_item.type == TOKEN_RBRACKET) {
-                        new_ast_node = operand_item.ast_node; //uzel zůstává zachován
+                    if (operand_item.kind == EXPR && left_item.type == TOKEN_LBRACKET &&
+                        right_item.type == TOKEN_RBRACKET) {
+                        new_ast_node = operand_item.ast_node; // uzel zůstává zachován
                     } else {
                         // Binární operace: E1 operand E2 (např. a + b)
 
                         // Ověření že se opravdu jedná o bin operaci
                         AstOp op = token_to_ast_op(operand_item.type);
-                        if (left_item.kind != EXPR || right_item.kind != EXPR ||
-                            operand_item.kind != TOKEN || op == OP_NONE) {
+                        if (left_item.kind != EXPR || right_item.kind != EXPR || operand_item.kind != TOKEN ||
+                            op == OP_NONE) {
                             ast_free(left_item.ast_node);
                             ast_free(operand_item.ast_node);
                             ast_free(right_item.ast_node);
@@ -374,9 +359,9 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                             goto cleanup;
                         }
 
-                        new_ast_node->op = token_to_ast_op(operand_item.type);  // Nastavíme typ operátoru (+, -, *, ...)
-                        new_ast_node->left = left_item.ast_node;                // Levý podstrom (E1)
-                        new_ast_node->right = right_item.ast_node;              // Pravý podstrom (E2)
+                        new_ast_node->op = token_to_ast_op(operand_item.type); // Nastavíme typ operátoru (+, -, *, ...)
+                        new_ast_node->left = left_item.ast_node;               // Levý podstrom (E1)
+                        new_ast_node->right = right_item.ast_node;             // Pravý podstrom (E2)
                     }
                 }
             }
@@ -387,7 +372,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                 ast_free(new_ast_node);
                 goto cleanup;
             }
-    
+
         } else if (action == 'K') {
             // Úspěšné dokončení precedenční analýzy jednoho výrazu/argumentu.
             // Na zásobník se vložil koncový symbol $ (index 0) a nad ním musí ležet právě jeden zredukovaný uzel výrazu
@@ -408,7 +393,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
 
     return ERR_OK;
 
-    cleanup:
+cleanup:
     // Při chybě uvolníme AST uzly, které zůstaly na zásobníku
     for (int i = stack.top; i >= 0; i--) {
         ast_free(stack.items[i].ast_node);
