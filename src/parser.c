@@ -79,11 +79,7 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 
         // Chyba z lexeru
         if (lexer_error != ERR_OK) {
-
-            fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
             res = lexer_error;
-        } else {
-            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
         }
     }
 
@@ -1163,8 +1159,8 @@ Token parse_get_next_token(void) {
     // Pokud máme načtený token dopředu, vrátíme ho
     if (is_token_peeked == true) {
         is_token_peeked = false;
-        Token token = lookahead_token;      // zkopírujeme token
-        lookahead_token.value = NULL;       // lookahead už hodnotu nevlastní
+        Token token = lookahead_token; // zkopírujeme token
+        lookahead_token.value = NULL;  // lookahead už hodnotu nevlastní
         return token;
     }
 

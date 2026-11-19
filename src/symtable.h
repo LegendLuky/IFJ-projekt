@@ -52,8 +52,7 @@ typedef struct {
     TB_index_state state; /**< Stav: FREE = volný, TAKEN = obsazen, DELETED = volný, ale už byl předtím obsazen */
 
     // Atributy pro proměnné
-    bool is_mutable; /**< Značí, zda hodnotu proměnné lze v průběhu měnit (true)
-                        nebo zda je to konstanta (false) */
+    bool is_mutable; /**< Značí, zda hodnotu proměnné lze v průběhu měnit (true) nebo zda je to konstanta (false) */
 
     // Atributy pro funkce
     int param_count;       /**< Počet parametrů funkce */
