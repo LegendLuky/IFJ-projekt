@@ -52,79 +52,11 @@ static bool is_valid_escape_sequence(char input, char *resolved);
  */
 static int append_char(char **str_addr, char to_be_appended, unsigned int *str_size);
 
-Lexer *lexer_init() {
-    Lexer *lexer = calloc(1, sizeof(Lexer));
-
-    if (lexer == NULL) {
-        return NULL;
-    }
-
-    lexer->lexem_size = 51; // bereme 50 + 1 znaků kvůli ukončujícímu znaku '\0'
-    lexer->line_empty = true;
-    lexer->line = 1;
-
-    if (indent_push(0, &(lexer->indent_stack)) != ERR_OK) { // začínáme na nulovém odsazení
-        free(lexer);
-        return NULL;
-    }
-
-    lexer->lexem = calloc(lexer->lexem_size, sizeof(char));
-
-    if (lexer->lexem == NULL) {
-        indent_stack_cleanup(&(lexer->indent_stack));
-        free(lexer);
-        return NULL;
-    }
-
-    lexer->keyword_table = table_ctor(31); // alokujeme 31 místo pouze potřebných 14, aby nenastaly hash kolize
-
-    if (lexer->keyword_table == NULL) {
-        indent_stack_cleanup(&(lexer->indent_stack));
-        free(lexer->lexem);
-        free(lexer);
-        return NULL;
-    }
-
-    char *keywords[14] = {"def",    "do",     "Double", "else", "if",  "import", "Int",
-                          "return", "String", "then",   "Unit", "val", "var",    "while"};
-
-    unsigned const int keyword_count = sizeof(keywords) / sizeof(keywords[0]);
-
-    for (unsigned int i = 0; i < keyword_count; i++) {
-
-        int check = insert_variable(&(lexer->keyword_table), keywords[i], TYPE_STRING, false);
-
-        if (check < TABLE_OK) {
-            indent_stack_cleanup(&(lexer->indent_stack));
-            free(lexer->lexem);
-            table_dtor(&(lexer->keyword_table));
-            free(lexer);
-            return NULL;
-        }
-    }
-
-    return lexer;
-}
-
-void lexer_cleanup(Lexer **lexer_addr) {
-
-    if (lexer_addr == NULL || *lexer_addr == NULL) {
-        return;
-    }
-
-    Lexer *lexer = *lexer_addr; // vytvoříme si alias pro jednodušší odkazování
-
-    indent_stack_cleanup(&(lexer->indent_stack)); // vyčistíme zásobník odsazení
-    token_queue_cleanup(&(lexer->token_queue));   // vyčistíme frontu tokenů
-
-    free(lexer->lexem); // uvolníme paměť ukládaného lexému
-    lexer->lexem = NULL;
-
-    table_dtor(&(lexer->keyword_table)); // vyčistíme tabulku klíčových slov
-
-    free(lexer); // nakonec uvolníme samotný lexer
-    *lexer_addr = NULL;
-}
+// ############################################################
+// #                                                          #
+// #              IMPLEMENTACE STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
 
 static Token create_token(TokenType type, char *value, unsigned int line) {
 
@@ -256,6 +188,86 @@ static int append_char(char **str_addr, char to_be_appended, unsigned int *str_s
     str[current_len] = to_be_appended; // připojíme znak
     str[current_len + 1] = '\0';       // za něj přidáme ukončující znak
     return ERR_OK;
+}
+
+// ############################################################
+// #                                                          #
+// #              IMPLEMENTACE VEŘEJNÝCH FUNKCÍ               #
+// #                                                          #
+// ############################################################
+
+Lexer *lexer_init() {
+    Lexer *lexer = calloc(1, sizeof(Lexer));
+
+    if (lexer == NULL) {
+        return NULL;
+    }
+
+    lexer->lexem_size = 51; // bereme 50 + 1 znaků kvůli ukončujícímu znaku '\0'
+    lexer->line_empty = true;
+    lexer->line = 1;
+
+    if (indent_push(0, &(lexer->indent_stack)) != ERR_OK) { // začínáme na nulovém odsazení
+        free(lexer);
+        return NULL;
+    }
+
+    lexer->lexem = calloc(lexer->lexem_size, sizeof(char));
+
+    if (lexer->lexem == NULL) {
+        indent_stack_cleanup(&(lexer->indent_stack));
+        free(lexer);
+        return NULL;
+    }
+
+    lexer->keyword_table = table_ctor(31); // alokujeme 31 místo pouze potřebných 14, aby nenastaly hash kolize
+
+    if (lexer->keyword_table == NULL) {
+        indent_stack_cleanup(&(lexer->indent_stack));
+        free(lexer->lexem);
+        free(lexer);
+        return NULL;
+    }
+
+    char *keywords[14] = {"def",    "do",     "Double", "else", "if",  "import", "Int",
+                          "return", "String", "then",   "Unit", "val", "var",    "while"};
+
+    unsigned const int keyword_count = sizeof(keywords) / sizeof(keywords[0]);
+
+    for (unsigned int i = 0; i < keyword_count; i++) {
+
+        int check = insert_variable(&(lexer->keyword_table), keywords[i], TYPE_STRING, false);
+
+        if (check < TABLE_OK) {
+            indent_stack_cleanup(&(lexer->indent_stack));
+            free(lexer->lexem);
+            table_dtor(&(lexer->keyword_table));
+            free(lexer);
+            return NULL;
+        }
+    }
+
+    return lexer;
+}
+
+void lexer_cleanup(Lexer **lexer_addr) {
+
+    if (lexer_addr == NULL || *lexer_addr == NULL) {
+        return;
+    }
+
+    Lexer *lexer = *lexer_addr; // vytvoříme si alias pro jednodušší odkazování
+
+    indent_stack_cleanup(&(lexer->indent_stack)); // vyčistíme zásobník odsazení
+    token_queue_cleanup(&(lexer->token_queue));   // vyčistíme frontu tokenů
+
+    free(lexer->lexem); // uvolníme paměť ukládaného lexému
+    lexer->lexem = NULL;
+
+    table_dtor(&(lexer->keyword_table)); // vyčistíme tabulku klíčových slov
+
+    free(lexer); // nakonec uvolníme samotný lexer
+    *lexer_addr = NULL;
 }
 
 Token get_next_token(Lexer *lexer) {
