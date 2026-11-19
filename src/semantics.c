@@ -1020,7 +1020,10 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
 
             stmt->data_type = stmt->left->data_type;
         } else {
-            // typ je uveden, inicializace musí být platná
+            // typ je uveden, inicializace i typ musejí být platné
+            if (stmt->data_type == TYPE_UNDEFINED) {
+                return ERR_SEM_UNDEFINED;
+            }
             err = check_and_convert(&stmt->left, stmt->data_type);
             if (err != ERR_OK) {
                 return err;
