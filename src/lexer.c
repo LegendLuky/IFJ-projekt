@@ -13,6 +13,189 @@
 #include <stdlib.h>
 #include <string.h>
 
+// ############################################################
+// #                                                          #
+// #                 PROTOTYPY STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
+
+/**
+ * @brief Vytvoří hotový token
+ * @param type Konkrétní druh tokenu
+ * @param *value Aktuální lexém (pouze u klíčových slov/identifikátorů a čísel)
+ * @param line Aktuánlí řádek, na kterém se token nachází
+ * @return Hotový konkrétní token (případně chybový)
+ */
+static Token create_token(TokenType type, char *value, unsigned int line);
+
+/**
+ * @brief Pomocná funkce pro určení konkrétního klíčového slova
+ * @param *str Lexém, u kterého se jedná o klíčové slovo
+ * @return Konkrétní druh tokenu daného klíčového slova
+ */
+static TokenType which_keyword(char *str);
+
+/**
+ * @brief Funkce pro rozpoznání platné escape sekvence
+ * @param input Znak po zpětném lomítku u sekvence (např. \t = t)
+ * @param *resolved Konkrétní rozpoznaný znak ekvivalentní k dané sekvenci (např. \t = tabulátor)
+ * @return true pokud byla zadaná escape sekvence platná, jinak false
+ */
+static bool is_valid_escape_sequence(char input, char *resolved);
+
+/**
+ * @brief Připojí znak na konec řetězce (případně zvětší pokud dosáhne řetězec své maximální délky)
+ * @param **str Adresa řetězce, ke kterému se připojí znak
+ * @param to_be_appended Znak, který se připojí na konec řetězce
+ * @param *str_size Maximální velikost řetězce (dynamická)
+ * @return Při úspěšném připojení (případně realokace řetězce) ERR_OK, jinak ERR_INTERNAL
+ */
+static int append_char(char **str_addr, char to_be_appended, unsigned int *str_size);
+
+// ############################################################
+// #                                                          #
+// #              IMPLEMENTACE STATIC FUNKCÍ                  #
+// #                                                          #
+// ############################################################
+
+static Token create_token(TokenType type, char *value, unsigned int line) {
+
+    Token token;
+    token.type = type;
+
+    if (value == NULL) {
+        token.value = NULL;
+    } else {
+        token.value = strdup(value);
+
+        if (token.value == NULL) {
+            token.type = INTERNAL_ERROR;
+        }
+    }
+
+    token.line = line;
+    return token;
+}
+
+static TokenType which_keyword(char *str) {
+
+    if (str != NULL) {
+
+        switch (str[0]) {
+            // porovnáváme klíčová slova podle společného prefixu, následně podle prvního neshodného znaku
+        case 'd':
+            switch (str[1]) {
+            case 'e':
+                return TOKEN_DEF;
+            case 'o':
+                return TOKEN_DO;
+            }
+            break;
+
+        case 'D':
+            return TOKEN_DOUBLE;
+        case 'e':
+            return TOKEN_ELSE;
+
+        case 'i':
+            switch (str[1]) {
+            case 'f':
+                return TOKEN_IF;
+            case 'm':
+                return TOKEN_IMPORT;
+            }
+            break;
+
+        case 'I':
+            return TOKEN_INT;
+        case 'r':
+            return TOKEN_RETURN;
+        case 'S':
+            return TOKEN_STRING;
+        case 't':
+            return TOKEN_THEN;
+        case 'U':
+            return TOKEN_UNIT;
+
+        case 'v':
+            switch (str[2]) {
+            case 'l':
+                return TOKEN_VAL;
+            case 'r':
+                return TOKEN_VAR;
+            }
+            break;
+
+        case 'w':
+            return TOKEN_WHILE;
+
+        default:
+            return INTERNAL_ERROR;
+        }
+    }
+
+    return INTERNAL_ERROR;
+}
+
+static bool is_valid_escape_sequence(char input, char *resolved) {
+
+    switch (input) {
+    case 'n':
+        *resolved = '\n';
+        return true;
+    case 't':
+        *resolved = '\t';
+        return true;
+    case 'r':
+        *resolved = '\r';
+        return true;
+    case '\\':
+        *resolved = '\\';
+        return true;
+    case '"':
+        *resolved = '"';
+        return true;
+    // pokud nebyla žádná shoda, jedná se o neplatnou escape sekvenci
+    default:
+        return false;
+    }
+}
+
+static int append_char(char **str_addr, char to_be_appended, unsigned int *str_size) {
+
+    if (str_addr == NULL || *str_addr == NULL || str_size == NULL) {
+        return ERR_INTERNAL;
+    }
+
+    char *str = *str_addr; // vytvoříme si alias, pro jednodušší odkazování
+
+    unsigned int current_len = (unsigned int)strlen(str); // uložíme si délku aktuálního lexému
+
+    if (current_len >= *str_size - 1) { // pokud délka lexému dosáhla maximální velikosti
+
+        char *temp = realloc(str, *str_size + 10);
+
+        if (temp == NULL) {
+            return ERR_INTERNAL;
+        }
+
+        // pokud se realloc povedl
+        *str_addr = temp; // přepojíme ukazatel
+        str = temp;       // přepojíme také alias
+        *str_size += 10;  // přepíšeme maximální velikost
+    }
+
+    str[current_len] = to_be_appended; // připojíme znak
+    str[current_len + 1] = '\0';       // za něj přidáme ukončující znak
+    return ERR_OK;
+}
+
+// ############################################################
+// #                                                          #
+// #              IMPLEMENTACE VEŘEJNÝCH FUNKCÍ               #
+// #                                                          #
+// ############################################################
+
 Lexer *lexer_init() {
     Lexer *lexer = calloc(1, sizeof(Lexer));
 
@@ -85,138 +268,6 @@ void lexer_cleanup(Lexer **lexer_addr) {
 
     free(lexer); // nakonec uvolníme samotný lexer
     *lexer_addr = NULL;
-}
-
-Token create_token(TokenType type, char *value, unsigned int line) {
-
-    Token token;
-    token.type = type;
-
-    if (value == NULL) {
-        token.value = NULL;
-    } else {
-        token.value = strdup(value);
-
-        if (token.value == NULL) {
-            token.type = INTERNAL_ERROR;
-        }
-    }
-
-    token.line = line;
-    return token;
-}
-
-TokenType which_keyword(char *str) {
-
-    if (str != NULL) {
-
-        switch (str[0]) {
-            // porovnáváme klíčová slova podle společného prefixu, následně podle prvního neshodného znaku
-        case 'd':
-            switch (str[1]) {
-            case 'e':
-                return TOKEN_DEF;
-            case 'o':
-                return TOKEN_DO;
-            }
-            break;
-
-        case 'D':
-            return TOKEN_DOUBLE;
-        case 'e':
-            return TOKEN_ELSE;
-
-        case 'i':
-            switch (str[1]) {
-            case 'f':
-                return TOKEN_IF;
-            case 'm':
-                return TOKEN_IMPORT;
-            }
-            break;
-
-        case 'I':
-            return TOKEN_INT;
-        case 'r':
-            return TOKEN_RETURN;
-        case 'S':
-            return TOKEN_STRING;
-        case 't':
-            return TOKEN_THEN;
-        case 'U':
-            return TOKEN_UNIT;
-
-        case 'v':
-            switch (str[2]) {
-            case 'l':
-                return TOKEN_VAL;
-            case 'r':
-                return TOKEN_VAR;
-            }
-            break;
-
-        case 'w':
-            return TOKEN_WHILE;
-
-        default:
-            return INTERNAL_ERROR;
-        }
-    }
-
-    return INTERNAL_ERROR;
-}
-
-bool is_valid_escape_sequence(char input, char *resolved) {
-
-    switch (input) {
-    case 'n':
-        *resolved = '\n';
-        return true;
-    case 't':
-        *resolved = '\t';
-        return true;
-    case 'r':
-        *resolved = '\r';
-        return true;
-    case '\\':
-        *resolved = '\\';
-        return true;
-    case '"':
-        *resolved = '"';
-        return true;
-    // pokud nebyla žádná shoda, jedná se o neplatnou escape sekvenci
-    default:
-        return false;
-    }
-}
-
-int append_char(char **str_addr, char to_be_appended, unsigned int *str_size) {
-
-    if (str_addr == NULL || *str_addr == NULL || str_size == NULL) {
-        return ERR_INTERNAL;
-    }
-
-    char *str = *str_addr; // vytvoříme si alias, pro jednodušší odkazování
-
-    unsigned int current_len = (unsigned int)strlen(str); // uložíme si délku aktuálního lexému
-
-    if (current_len >= *str_size - 1) { // pokud délka lexému dosáhla maximální velikosti
-
-        char *temp = realloc(str, *str_size + 10);
-
-        if (temp == NULL) {
-            return ERR_INTERNAL;
-        }
-
-        // pokud se realloc povedl
-        *str_addr = temp; // přepojíme ukazatel
-        str = temp;       // přepojíme také alias
-        *str_size += 10;  // přepíšeme maximální velikost
-    }
-
-    str[current_len] = to_be_appended; // připojíme znak
-    str[current_len + 1] = '\0';       // za něj přidáme ukončující znak
-    return ERR_OK;
 }
 
 Token get_next_token(Lexer *lexer) {
