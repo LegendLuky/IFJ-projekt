@@ -1,3 +1,9 @@
+/**
+ * @file token_queue.c
+ *
+ * @brief Hlavní soubor implementující frontu tokenů pro lexer
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
 #include "token_queue.h"
 #include "error.h"
 #include <stdlib.h>

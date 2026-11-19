@@ -83,8 +83,7 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
             fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
             res = lexer_error;
         } else {
-            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line,
-                    current_token.type);
+            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
         }
     }
 
@@ -840,6 +839,8 @@ static ErrorCode parse_parameter_type(DataType *out_type) {
         *out_type = TYPE_STRING;
     } else if (current_token.type == TOKEN_UNIT) {
         *out_type = TYPE_UNIT;
+    } else if (current_token.type == TOKEN_IDENTIFIER) {
+        *out_type = TYPE_UNDEFINED;
     } else {
         return ERR_SYNTAX; // Neplatný datový typ
     }
@@ -1162,8 +1163,8 @@ Token parse_get_next_token(void) {
     // Pokud máme načtený token dopředu, vrátíme ho
     if (is_token_peeked == true) {
         is_token_peeked = false;
-        Token token = lookahead_token; // zkopírujeme token
-        lookahead_token.value = NULL;  // lookahead už hodnotu nevlastní
+        Token token = lookahead_token;      // zkopírujeme token
+        lookahead_token.value = NULL;       // lookahead už hodnotu nevlastní
         return token;
     }
 

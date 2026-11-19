@@ -1,3 +1,10 @@
+/**
+ * @file token_queue.h
+ *
+ * @brief Hlavičkový soubor obsahující veřejné funkce pro frontu tokenů
+ * @author Lukáš Zwetz (xzwetzl00)
+ */
+
 #ifndef TOKEN_QUEUE_H
 #define TOKEN_QUEUE_H
 #include "token.h"

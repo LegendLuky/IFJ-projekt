@@ -1,3 +1,10 @@
+/**
+ * @file ast.h
+ *
+ * @brief Hlavičkový soubor popisující enumy, struktury a veřejné funkce AST (abstraktní syntaktický strom)
+ * @author David Jonák (xjonakd00)
+ */
+
 #ifndef AST_H
 #define AST_H
 
@@ -83,8 +90,8 @@ typedef enum {
  * @brief Enum reprezentující datový typ
  */
 typedef enum {
-    TYPE_NONE, /**< Reprezentuje neznámý typ (např. používáno parserem, který
-                    ještě nezná kontext) */
+    TYPE_NONE,      /**< Reprezentuje neznámý typ (např. používáno parserem, který
+                         ještě nezná kontext) */
     TYPE_UNDEFINED, /**< Reprezentuje nedefinovaný typ, pro výrazy, které nelze
                          určit (což je chyba) */
     TYPE_ANY,       /**< Reprezentuje libovolný datový typ (využije se jen pro
@@ -92,22 +99,22 @@ typedef enum {
     TYPE_INT,       /**< Reprezentuje datový typ INT */
     TYPE_DOUBLE,    /**< Reprezentuje datový typ DOUBLE */
     TYPE_STRING,    /**< Reprezentuje datový typ STRING */
-    TYPE_UNIT, /**< Reprezentuje datový typ UNIT (pro výrazy, které nevracejí
-                    hodnotu) */
-    TYPE_BOOL  /**< Reprezentuje datový typ BOOLEAN (zatím pouze slouží pro
-                    interní vyhodnocení relačních výrazů) */
+    TYPE_UNIT,      /**< Reprezentuje datový typ UNIT (pro výrazy, které nevracejí
+                         hodnotu) */
+    TYPE_BOOL       /**< Reprezentuje datový typ BOOLEAN (zatím pouze slouží pro
+                         interní vyhodnocení relačních výrazů) */
 } DataType;
 
 /**
  * @brief Struktura reprezentující samotný uzel AST
  */
 typedef struct AstNode {
-    AstType type; /**< Udává typ uzlu */
-    AstOp op;     /**< Operace (pouze pro typy uzlu AST_UNARY a AST_BINARY) */
+    AstType type;       /**< Udává typ uzlu */
+    AstOp op;           /**< Operace (pouze pro typy uzlu AST_UNARY a AST_BINARY) */
     DataType data_type; /**< U deklarací uvedený typ, u výrazů typ vyplněný
                              sémantikou */
     char *value;        /**< Jméno nebo text literálu */
-    int line; /**< Řádek v kódu (pro návrat čísla řádku v případě chyby) */
+    int line;           /**< Řádek v kódu (pro návrat čísla řádku v případě chyby) */
 
     // Poduzly
     struct AstNode *left;  /**< Levý poduzel */

@@ -1,3 +1,10 @@
+/**
+ * @file ast.c
+ *
+ * @brief Soubor implementující funkce určené pro práci s AST (abstraktní syntaktický strom)
+ * @author David Jonák (xjonakd00)
+ */
+
 #include "ast.h"
 #include <stdio.h>
 #include <stdlib.h>
