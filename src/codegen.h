@@ -12,8 +12,9 @@
 
 /**
  * @brief Hlavní funkce generátoru která projde abstraktní syntaktický strom a vygeneruje cílový kód IFJcode26
- * @param node Ukazatel na kořenový uzel AST celého programu
+ * @param root Kořenový uzel AST celého programu
+ * @return 0 při úspěchu, 99 při interní chybě 
  */
-void cg_generate_from_ast(AstNode *node);
+int cg_generate_from_ast(AstNode *root);
 
 #endif

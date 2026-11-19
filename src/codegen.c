@@ -6,6 +6,7 @@
  */
 
 #include "codegen.h"
+#include "error.h"
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -170,6 +171,11 @@ static void cg_divs(void);
 static void cg_idivs(void);
 
 /**
+ * @brief Přetočí 64bitovou celočíselnou hodnotu na vrcholu zásobníku do rozsahu 32bitového Int
+ */
+static void cg_wrap_int32(void);
+
+/**
  * @brief Spojí dva řetězce z vrcholu zásobníku
  */
 static void cg_concats(void);
@@ -225,11 +231,6 @@ static void cg_jump(const char *label_name);
 static void cg_jump_if_false(const char *label_name);
 
 /**
- * @brief Při selhání alokace paměti ukončí překladač s kódem 99
- */
-static void cg_alloc_err(void);
-
-/**
  * @brief Zjistí jestli se název proměnné už v seznamu vyskytuje
  *
  * @param list Ukazatel na seznam deklarovaných proměnných
@@ -243,30 +244,33 @@ static bool cg_var_list_contains(const DeclaredVarList *list, const char *name);
  *
  * @param list Ukazatel na seznam deklarovaných proměnných
  * @param name Jméno nové proměnné 
+ * @return True při úspěšném vložení, False při selhání alokace paměti
  */
-static void cg_var_list_add(DeclaredVarList *list, const char *name);
+static bool cg_var_list_add(DeclaredVarList *list, const char *name);
 
 /**
  * @brief Rekurzivně projde tělo funkce a uloží do seznamu všechny unikátní lokální proměnné a deklaruje je
  *
  * @param node Aktuálně zpracovávaný uzel AST
  * @param list Ukazatel na seznam deklarovaných proměnných
+ * @return True při úspěšném zpracování, False při selhání alokace paměti
  */
-static void cg_collect_vars(AstNode *node, DeclaredVarList *list);
+static bool cg_collect_vars(AstNode *node, DeclaredVarList *list);
 
 /**
  * @brief Vytkne všechny lokální deklarace proměnných z těla funkce na její začátek
  *
  * @param params Ukazatel na první parametr funkce 
- * @param body Ukazatel na kořenový uzel těla funkce 
+ * @param body Ukazatel na kořenový uzel těla funkce
+ * @return True při úspěšném zpracování, False při selhání alokace paměti 
  */
-static void cg_vars_declarations(AstNode *params, AstNode *body);
+static bool cg_vars_declarations(AstNode *params, AstNode *body);
 
 /**
  * @brief Vytvoří dynamicky alokovanou kopii zadaného řetězce
  *
  * @param str Ukazatel na zdrojový řetězec
- * @return Ukazatel na nově alokovanou kopii řetězce
+ * @return Ukazatel na nově alokovanou kopii řetězce nebo NULL při selhání
  */
 static char *cg_strdup(const char *str);
 
@@ -276,8 +280,9 @@ static char *cg_strdup(const char *str);
  * @param s Ukazatel na zásobník rozsahů platnosti
  * @param orig Původní název proměnné ze zdrojového kódu
  * @param unique Dynamicky alokovaný unikátní název proměnné pro IFJcode26
+ * @return True při úspěšném vložení záznamu, False při selhání alokace paměti
  */
-static void cg_scope_push(Scope *s, const char *orig, char *unique);
+static bool cg_scope_push(Scope *s, const char *orig, char *unique);
 
 /**
  * @brief Odstraní a uvolní záznamy ze zásobníku rozsahů platnosti až po zadanou značku
@@ -299,32 +304,51 @@ static void cg_scope_free(Scope *s);
  *
  * @param s Ukazatel na zásobník rozsahů platnosti
  * @param node Uzel AST definice proměnné
+ * @return True při úspěšné registraci proměnné, False při selhání alokace paměti
  */
-static void cg_scope_define(Scope *s, AstNode *node);
+static bool cg_scope_define(Scope *s, AstNode *node);
 
 /**
  * @brief Vyhledá nejvnitřnější platnou proměnnou daného jména a aktualizuje její název v uzlu AST
  *
  * @param s Ukazatel na zásobník rozsahů platnosti
  * @param node Uzel AST s odkazem na proměnnou
+ * @return True při úspěšném vyhledání a aktualizaci názvu, False při selhání alokace paměti
  */
-static void cg_scope_lookup(const Scope *s, AstNode *node);
+static bool cg_scope_lookup(const Scope *s, AstNode *node);
 
 /**
  * @brief Rekurzivně projde tělo funkce a přejmenuje lokální proměnné tak aby nedocházelo ke kolizím při zastiňování
  *
  * @param node Aktuálně zpracovávaný uzel AST
  * @param s Ukazatel na zásobník rozsahů platnosti
+ * @return True při úspěšném přejmenování proměnných, False při selhání alokace paměti
  */
-static void cg_rename(AstNode *node, Scope *s);
+static bool cg_rename(AstNode *node, Scope *s);
 
 /**
  * @brief Připraví funkci před generováním kódu – vyřeší zastiňování proměnných a vytkne deklarace na začátek
  *
  * @param params Ukazatel na první parametr funkce
  * @param body Ukazatel na kořenový uzel těla funkce
+ * @return True při úspěšné přípravě funkce, False při selhání alokace paměti
  */
-static void cg_prepare_func(AstNode *params, AstNode *body);
+static bool cg_prepare_func(AstNode *params, AstNode *body);
+
+/**
+ * @brief Vygeneruje cílový kód pro jednu uživatelskou funkci nebo hlavní funkci main
+ *
+ * @param func Uzel AST reprezentující definici funkce
+ * @return True při úspěšném vygenerování, False při selhání alokace paměti
+ */
+static bool cg_gen_function(AstNode *func);
+
+/**
+ * @brief Rekurzivně projde uzel AST a vygeneruje instrukce IFJcode26
+ *
+ * @param node Aktuálně zpracovávaný uzel AST
+ */
+static void cg_gen_node(AstNode *node);
 
     // # IMPLEMETACE FUNKCÍ # //
 
@@ -499,6 +523,27 @@ static void cg_generate_builtins(void) {
     printf("LABEL chr\n");
     printf("INT2CHARS\n");
     printf("RETURN\n");
+
+    // ** wrap32: zalomí výsledek na 32bitový Int
+    printf("LABEL $$wrap_int32\n");
+    printf("POPS GF@$$tmp1\n");
+    printf("IDIV GF@$$tmp2 GF@$$tmp1 int@4294967296\n");
+    printf("MUL GF@$$tmp2 GF@$$tmp2 int@4294967296\n");
+    printf("SUB GF@$$tmp1 GF@$$tmp1 GF@$$tmp2\n");
+    printf("GT GF@$$trash GF@$$tmp1 int@2147483647\n");
+    printf("JUMPIFEQ $$wrap_int32_sub GF@$$trash bool@true\n");
+    printf("LT GF@$$trash GF@$$tmp1 int@-2147483648\n");
+    printf("JUMPIFEQ $$wrap_int32_add GF@$$trash bool@true\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+    printf("LABEL $$wrap_int32_sub\n");
+    printf("SUB GF@$$tmp1 GF@$$tmp1 int@4294967296\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
+    printf("LABEL $$wrap_int32_add\n");
+    printf("ADD GF@$$tmp1 GF@$$tmp1 int@4294967296\n");
+    printf("PUSHS GF@$$tmp1\n");
+    printf("RETURN\n");
 }
 
 static void cg_generate_main_start(void) {
@@ -629,6 +674,10 @@ static void cg_idivs(void) {
     printf("IDIVS\n");
 }
 
+static void cg_wrap_int32(void) {
+    printf("CALL $$wrap_int32\n");
+}
+
 static void cg_concats(void) {
     printf("POPS GF@$$tmp2\n");     // Druhý řetězec
     printf("POPS GF@$$tmp1\n");     // První řetězec
@@ -682,10 +731,6 @@ static void cg_jump_if_false(const char *label_name) {
     printf("JUMPIFEQS %s\n", label_name);
 }
 
-static void cg_alloc_err(void) {
-    exit(99);
-}
-
 static bool cg_var_list_contains(const DeclaredVarList *list, const char *name) {
     for(size_t i = 0; i < list->count; i++) {
         if(strcmp(list->names[i], name) == 0) {
@@ -695,7 +740,7 @@ static bool cg_var_list_contains(const DeclaredVarList *list, const char *name) 
     return false;
 }
 
-static void cg_var_list_add(DeclaredVarList *list, const char *name) {
+static bool cg_var_list_add(DeclaredVarList *list, const char *name) {
     if(list->count >= list->capacity) {
         size_t new_cap = 0;
         if(list->capacity == 0) {
@@ -706,7 +751,7 @@ static void cg_var_list_add(DeclaredVarList *list, const char *name) {
 
         const char **new_names = realloc(list->names, new_cap * sizeof(const char *));
         if(new_names == NULL) {
-            cg_alloc_err();
+            return false;
         }
 
         list->names = new_names;
@@ -715,40 +760,45 @@ static void cg_var_list_add(DeclaredVarList *list, const char *name) {
 
     list->names[list->count] = name;
     list->count++;
+
+    return true;
 }
 
-static void cg_collect_vars(AstNode *node, DeclaredVarList *list) {
+static bool cg_collect_vars(AstNode *node, DeclaredVarList *list) {
     if(node == NULL) {
-        return;
+        return true;
     }
 
     if((node->type == AST_VAL_DEF) || (node->type == AST_VAR_DEF)) {
         if((node->value != NULL) && (!cg_var_list_contains(list, node->value))) {
-            cg_var_list_add(list, node->value);
+            if(!cg_var_list_add(list, node->value)) {
+                return false;
+            }
             cg_var_declare(node->value);
         }
     }
 
-    cg_collect_vars(node->left, list);
-    cg_collect_vars(node->right, list);
-    cg_collect_vars(node->third, list);
-    cg_collect_vars(node->next, list);
+    return cg_collect_vars(node->left, list) && cg_collect_vars(node->right, list) && 
+    cg_collect_vars(node->third, list) && cg_collect_vars(node->next, list);
 }
 
-static void cg_vars_declarations(AstNode *params, AstNode *body) {
+static bool cg_vars_declarations(AstNode *params, AstNode *body) {
     DeclaredVarList list = {NULL, 0, 0};
 
     AstNode *param = params;
     while(param != NULL) {
         if((param->value != NULL) && (!cg_var_list_contains(&list, param->value))) {
-            cg_var_list_add(&list, param->value);
+            if(!cg_var_list_add(&list, param->value)) {
+                free(list.names);
+                return false;
+            }
         }
-
         param = param->next;
     }
 
-    cg_collect_vars(body, &list);
+    bool ok = cg_collect_vars(body, &list);
     free(list.names);
+    return ok;
 }
 
 static char *cg_strdup(const char *str) {
@@ -757,14 +807,18 @@ static char *cg_strdup(const char *str) {
 
     if(copy != NULL) {
         memcpy(copy, str, len);
-    } else {
-        cg_alloc_err();
-    }
+    } 
 
     return copy;
 }
 
-static void cg_scope_push(Scope *s, const char *orig, char *unique) {
+static bool cg_scope_push(Scope *s, const char *orig, char *unique) {
+    char *orig_copy = cg_strdup(orig);
+    if(orig_copy == NULL) {
+        free(unique);
+        return false;
+    }
+    
     if(s->count >= s->capacity) {
         size_t new_cap = 0;
         if(s->capacity == 0) {
@@ -775,16 +829,19 @@ static void cg_scope_push(Scope *s, const char *orig, char *unique) {
 
         ScopeEntry *tmp = realloc(s->entries, new_cap * sizeof(ScopeEntry));
         if(tmp == NULL) {
-            cg_alloc_err();
+            free(orig_copy);
+            free(unique);
+            return false;
         }
 
         s->entries = tmp;
         s->capacity = new_cap;
     }
 
-    s->entries[s->count].orig_name = cg_strdup(orig);
+    s->entries[s->count].orig_name = orig_copy;
     s->entries[s->count].unique_name = unique;
     s->count++;
+    return true;
 }
 
 static void cg_scope_pop_to(Scope *s, size_t mark) {
@@ -800,48 +857,66 @@ static void cg_scope_free(Scope *s) {
     free(s->entries);
 }
 
-static void cg_scope_define(Scope *s, AstNode *node) {
+static bool cg_scope_define(Scope *s, AstNode *node) {
     if((node == NULL) || (node->value == NULL)) {
-        return;
+        return true;
     }
 
     size_t len = strlen(node->value) + 16;
     char *unique = malloc(len);
 
     if(unique == NULL) {
-        cg_alloc_err();
+        return false;
     }
 
-    s->counter++;
-    snprintf(unique, len, "%s$%d", node->value, s->counter);
+    snprintf(unique, len, "%s$%d", node->value, s->counter + 1);
 
-    cg_scope_push(s, node->value, unique);
+    char *node_name = cg_strdup(unique);
+    if(node_name == NULL) {
+        free(unique);
+        return false;
+    }
+
+    if(!cg_scope_push(s, node->value, unique)) {
+        free(node_name);
+        return false;
+    }
+    
+    s->counter++;
     free(node->value);
-    node->value = cg_strdup(unique);
+    node->value = node_name;
+    return true;
     
 }
 
-static void cg_scope_lookup(const Scope *s, AstNode *node) {
+static bool cg_scope_lookup(const Scope *s, AstNode *node) {
     if((node == NULL) || (node->value == NULL)) {
-        return;
+        return true;
     }
 
     for(size_t i = s->count; i > 0; i--) {
         const ScopeEntry *e = &s->entries[i - 1];
         if(strcmp(e->orig_name, node->value) == 0) {
             if(e->unique_name != NULL) {
+                char *copy = cg_strdup(e->unique_name);
+                if(copy == NULL) {
+                    return false;
+                }
+
                 free(node->value);
-                node->value = cg_strdup(e->unique_name);
+                node->value = copy;
             }
 
-            return;
+            return true;
         }
     }
+
+    return true;
 }
 
-static void cg_rename(AstNode *node, Scope *s) {
+static bool cg_rename(AstNode *node, Scope *s) {
     if(node == NULL) {
-        return;
+        return true;
     }
 
     switch(node->type) {
@@ -849,113 +924,112 @@ static void cg_rename(AstNode *node, Scope *s) {
 
             size_t mark = s->count;
             for(AstNode *an = node->left; an != NULL; an = an->next) {
-                cg_rename(an, s);   
+                if(!cg_rename(an, s)) {
+                    return false;
+                }   
             }
             cg_scope_pop_to(s, mark);
-            break;
+            return true;
         }
 
         case AST_VAL_DEF:
         case AST_VAR_DEF:
-            cg_rename(node->left, s);
-            cg_scope_define(s, node);
-            break;
+            return cg_rename(node->left, s) && cg_scope_define(s, node);
 
         case AST_ASSIGN:
-            cg_rename(node->left, s);
-            cg_scope_lookup(s, node);
-            break;
+            return cg_rename(node->left, s) && cg_scope_lookup(s, node);
 
         case AST_ID:
-            cg_scope_lookup(s, node);
-            break;
+            return cg_scope_lookup(s, node);
 
         case AST_CALL:
             for(AstNode * a = node->left; a != NULL; a = a->next) {
-                cg_rename(a, s);
+                if(!cg_rename(a, s)) {
+                    return false;
+                }
             }
-            break;
+            return true;
 
         default:
-            cg_rename(node->left, s);
-            cg_rename(node->right, s);
-            cg_rename(node->third, s);
-            break;
+            return cg_rename(node->left, s) && cg_rename(node->right, s) && cg_rename(node->third, s);
     }
 }
 
-static void cg_prepare_func(AstNode *params, AstNode *body) {
+static bool cg_prepare_func(AstNode *params, AstNode *body) {
     Scope s = {NULL, 0, 0, 0};
     for(AstNode *p = params; p != NULL; p = p->next) {
-        if(p->value != NULL) {
-            cg_scope_push(&s, p->value, NULL);
+        if((p->value != NULL) && (!cg_scope_push(&s, p->value, NULL))){
+            cg_scope_free(&s);
+            return false;
         }
     }
 
-    cg_rename(body, &s);
+    if(!cg_rename(body, &s)) {
+        cg_scope_free(&s);
+        return false;
+    }
     cg_scope_free(&s);
 
-    cg_vars_declarations(params, body);
+    return cg_vars_declarations(params, body);
+}
+
+static bool cg_gen_function(AstNode *func) {
+    bool is_main = (func->type == AST_MAIN_FUNC);
+
+    if(is_main) {
+        cg_generate_main_start();
+    } else {
+        cg_label(func->value);
+        cg_generate_func_start();
+    }
+
+    cg_gen_node(func->left);
+
+    if(func->right != NULL) {
+        if(!cg_prepare_func(func->left, func->right)) {
+            return false;
+        }
+        cg_gen_node(func->right);
+    }
+
+    if(is_main) {
+        cg_generate_main_end();
+    } else {
+        cg_push_nil();
+        cg_return();
+    }
+
+    return true;
+}
+
+int cg_generate_from_ast(AstNode *root) {
+    if(root == NULL) {
+        return ERR_OK;
+    }
+
+    cg_generate_header();
+
+    for(AstNode *func = root->left; func != NULL; func = func->next) {
+        if(!cg_gen_function(func)) {
+            fprintf(stderr, "Nedostatek paměti\n");
+            return ERR_INTERNAL;
+        }
+    }
+    return ERR_OK;
 }
 
 // Průchod AST 
-void cg_generate_from_ast(AstNode *node) {
+static void cg_gen_node(AstNode *node) {
     if(node == NULL) {
         return;
     }
 
-    // Průchod stromu podle typu uzlu
+    // Průchod stromu podle typu uzlu   
     switch(node->type) {
-        case AST_PROGRAM: {
-            cg_generate_header();
-
-            AstNode *current_func = node->left;
-            while(current_func != NULL) {
-                cg_generate_from_ast(current_func);
-                current_func = current_func->next;
-            }
-
-            break;
-        }
-
-        case AST_MAIN_FUNC:
-            // Generování těla hlavní funkce main
-            cg_generate_main_start();
-            
-            if(node->right != NULL) {
-                cg_prepare_func(NULL, node->right);
-                cg_generate_from_ast(node->right);
-            }
-
-            cg_generate_main_end();
-            break;
-
-        case AST_FUNC:
-            // Návěstí funkce 
-            cg_label(node->value);
-
-            cg_generate_func_start();
-
-            // Zpracování parametrů
-            if(node->left != NULL) {
-                cg_generate_from_ast(node->left);
-            }
-
-            // Tělo funkce
-            if(node->right != NULL) {
-                cg_prepare_func(node->left, node->right);
-                cg_generate_from_ast(node->right);
-            }
-
-            // Implicitní návrat z funkce 
-            cg_push_nil();
-            cg_return();
-
-            break;
         case AST_PARAM:
             // Zanoření na konec seznamu
             if(node->next != NULL) {
-                cg_generate_from_ast(node->next);
+                cg_gen_node(node->next);
             }
 
             // Postupné ukládání hodnot od konce zásobníku
@@ -968,7 +1042,7 @@ void cg_generate_from_ast(AstNode *node) {
             AstNode *current_stmt = node->left;
 
             while(current_stmt != NULL) {
-                cg_generate_from_ast(current_stmt);
+                cg_gen_node(current_stmt);
                 if(current_stmt->type == AST_CALL) {
                     cg_pops_trash();
                 }
@@ -981,13 +1055,13 @@ void cg_generate_from_ast(AstNode *node) {
         case AST_VAR_DEF:
 
             if(node->left != NULL) {
-                cg_generate_from_ast(node->left);
+                cg_gen_node(node->left);
                 cg_pops_var(node->value);
             }
 
             break;
         case AST_ASSIGN:
-            cg_generate_from_ast(node->left);
+            cg_gen_node(node->left);
             cg_pops_var(node->value);
 
             break;
@@ -1001,19 +1075,19 @@ void cg_generate_from_ast(AstNode *node) {
             label_counter++;
 
             // Vyhodnocení podmínky
-            cg_generate_from_ast(node->left);
+            cg_gen_node(node->left);
 
             // Skok do větve else pokud je podmínka nepravda 
             cg_jump_if_false(label_else);
 
             // Větev then
-            cg_generate_from_ast(node->right);
+            cg_gen_node(node->right);
             cg_jump(label_end);
 
             // Větev else 
             cg_label(label_else);
             if(node->third != NULL) {
-                cg_generate_from_ast(node->third);
+                cg_gen_node(node->third);
             }
 
             // Konec if
@@ -1034,13 +1108,13 @@ void cg_generate_from_ast(AstNode *node) {
             cg_label(label_start);
 
             // Vyhodnocení podmínky
-            cg_generate_from_ast(node->left);
+            cg_gen_node(node->left);
 
             // Skok z cyklu pokud podmínka není pravdivá
             cg_jump_if_false(label_end);
 
             // Tělo cyklu
-            cg_generate_from_ast(node->right);
+            cg_gen_node(node->right);
 
             // Skok na začátek
             cg_jump(label_start);
@@ -1052,14 +1126,14 @@ void cg_generate_from_ast(AstNode *node) {
 
         case AST_EXPR_STMT:
             if(node->left != NULL) {
-                cg_generate_from_ast(node->left);
+                cg_gen_node(node->left);
                 cg_pops_trash();
             }
 
             break;
         case AST_RETURN:
             if(node->left != NULL) {
-                cg_generate_from_ast(node->left);
+                cg_gen_node(node->left);
                 if(node->data_type == TYPE_UNIT) {
                     cg_pops_trash();
                     cg_push_nil();
@@ -1072,8 +1146,8 @@ void cg_generate_from_ast(AstNode *node) {
             break;
 
         case AST_BINARY:
-            cg_generate_from_ast(node->left);
-            cg_generate_from_ast(node->right);
+            cg_gen_node(node->left);
+            cg_gen_node(node->right);
 
             switch(node->op) {
                 case OP_ADD:
@@ -1081,18 +1155,28 @@ void cg_generate_from_ast(AstNode *node) {
                         cg_concats();
                     } else {
                         cg_adds();
+                        if(node->data_type == TYPE_INT) {
+                            cg_wrap_int32();
+                        } 
                     }
                     break;
 
                 case OP_SUB:
                     cg_subs();
+                    if(node->data_type == TYPE_INT) {
+                        cg_wrap_int32();
+                    }
                     break;
                 case OP_MUL:
                     cg_muls();
+                    if(node->data_type == TYPE_INT) {
+                        cg_wrap_int32();
+                    }
                     break;
                 case OP_DIV:
                     if(node->data_type == TYPE_INT) {   // Celočíselný výsledek zaokrouhlený k nule
                         cg_idivs();
+                        cg_wrap_int32();
                     } else {                            // Desetinný výsledek
                         cg_divs();
                     }
@@ -1124,7 +1208,7 @@ void cg_generate_from_ast(AstNode *node) {
         
         case AST_UNARY:
             if(node->op == OP_UMINUS) {
-                cg_generate_from_ast(node->left);
+                cg_gen_node(node->left);
 
                 if(node->data_type == TYPE_DOUBLE) {
                     cg_push_double(-1.0);
@@ -1134,6 +1218,10 @@ void cg_generate_from_ast(AstNode *node) {
 
                 // x * (-1) = -x
                 cg_muls();
+                if(node->data_type != TYPE_DOUBLE) {
+                    cg_wrap_int32();
+                }
+
             }
             break;
 
@@ -1158,14 +1246,14 @@ void cg_generate_from_ast(AstNode *node) {
             break;
 
         case AST_INT2DOUBLE:
-            cg_generate_from_ast(node->left);
+            cg_gen_node(node->left);
             cg_int2floats();
             break;
 
         case AST_CALL: {
             AstNode *arg = node->left;
             while(arg != NULL) {
-                cg_generate_from_ast(arg);
+                cg_gen_node(arg);
                 arg = arg->next;
             }
 
