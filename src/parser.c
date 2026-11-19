@@ -399,10 +399,16 @@ static ErrorCode parse_parameters_optional(AstNode **out_list) {
 static ErrorCode parse_parameter_next(AstNode **out_list) {
     // Kontrola ","
     if (current_token.type == TOKEN_COMMA) {
+
+        int comma_line = current_token.line;
         current_token = parse_get_next_token();
 
         // Pokud následuje uzavírací závorka -> konec parametrů s koncovou čárkou
         if (current_token.type == TOKEN_RBRACKET) {
+
+            if (comma_line == current_token.line) {
+                return ERR_SYNTAX; // Koncová čárka bez konce řádku před ')'
+            }
             return ERR_OK;
         }
 
@@ -1099,10 +1105,15 @@ static ErrorCode parse_function_call(AstNode **out_node) {
 
     // Zpracování dalších argumentů oddělené čárkou
     while (current_token.type == TOKEN_COMMA) {
+        int comma_line = current_token.line;
         current_token = parse_get_next_token(); // Přeskočíme ","
 
         // Pokud následuje uzavírací závorka -> koncová čárka argumentů
         if (current_token.type == TOKEN_RBRACKET) {
+            if (comma_line == current_token.line) {
+                ast_free(call_node);
+                return ERR_SYNTAX; // Koncová čárka bez konce řádku před ')'
+            }
             break;
         }
 
