@@ -604,7 +604,8 @@ Token get_next_token(Lexer *lexer) {
             if (('a' <= input && input <= 'z') || ('A' <= input && input <= 'Z') || ('0' <= input && input <= '9')) {
                 lexer->state = VALID_ID;
             } else if (input != '_') {
-                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                lexer->state = START;
+                return create_token(TOKEN_UNDERSCORE, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
