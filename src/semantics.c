@@ -10,8 +10,12 @@
 #include "error.h"
 #include "symtable.h"
 #include <stdbool.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+// proměnná, do které si budeme ukládat číslo řádku, abychom ho mohli vypsat při chybě
+static int err_line = 0;
 
 // ############################################################
 // #                                                          #
@@ -565,6 +569,7 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
         ErrorCode err = register_function(table, function);
         if (err != ERR_OK) {
             return err;
+            err_line = function->line;
         }
 
         // kontrola mainu
@@ -574,12 +579,14 @@ static ErrorCode register_all_functions(TTable **table, AstNode *program) {
             // main nesmí mít parametry
             if (function->left != NULL) {
                 return ERR_SEM_ARGUMENTS;
+                err_line = function->line;
             }
 
             // návratový typ musí být unit nebo neuvedený (při prvním průchodu
             // nemusíme vědět návratový typ!)
             if (function->data_type != TYPE_NONE && function->data_type != TYPE_UNIT) {
                 return ERR_SEM_TYPE;
+                err_line = function->line;
             }
         }
     }
@@ -847,6 +854,8 @@ static ErrorCode analyze_expr(SemContext *context, AstNode **expr) {
         return ERR_INTERNAL;
     }
 
+    err_line = (*expr)->line;
+
     // lokální alias pro jednodušší zápis
     AstNode *node = *expr;
 
@@ -1010,6 +1019,8 @@ static ErrorCode analyze_stmt(SemContext *context, AstNode *stmt) {
     if (context == NULL || stmt == NULL) {
         return ERR_INTERNAL;
     }
+
+    err_line = stmt->line;
 
     // deklarace proměnné val i var (liší se v is_mutable)
     if (stmt->type == AST_VAL_DEF || stmt->type == AST_VAR_DEF) {
@@ -1430,6 +1441,8 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
     AstNode *saved_function = context->current_function;
     context->scopes = (ScopeStack){0};
 
+    int saved_line = err_line;
+
     ErrorCode err = analyze_function(context, ast_function);
 
     // vrátíme si zpět současný kontext
@@ -1441,6 +1454,8 @@ static ErrorCode ensure_function_analyzed(SemContext *context, AstNode *ast_func
     if (err != ERR_OK) {
         return err;
     }
+
+    err_line = saved_line;
 
     table_function->type = ast_function->data_type;
     table_function->function_state = FUNC_DONE;
@@ -1507,6 +1522,7 @@ ErrorCode sem_analyze(AstNode *program) {
         // zkontrolujeme rekurzi
         if (function->data_type == TYPE_NONE && reaches(&context, function->right, function)) {
             err = ERR_SEM_TYPE;
+            err_line = function->line;
         }
 
         // vymažeme značky navštívení abychom mohli později opět analyzovat funkce
@@ -1530,6 +1546,11 @@ ErrorCode sem_analyze(AstNode *program) {
     // úklid
     scope_destroy(&context.scopes);
     table_dtor(&context.functions);
+
+    // výpis typu chyby a chybového řádku
+    if (err != ERR_OK && err != ERR_INTERNAL) {
+        fprintf(stderr, "CHYBA: Sémantická chyba %d na řádku %d\n", err, err_line);
+    }
 
     return err;
 }

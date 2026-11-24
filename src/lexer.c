@@ -288,8 +288,10 @@ Token get_next_token(Lexer *lexer) {
                 // pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
@@ -319,6 +321,7 @@ Token get_next_token(Lexer *lexer) {
             case '_':
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
                 lexer->state = INV_ID;
@@ -327,6 +330,7 @@ Token get_next_token(Lexer *lexer) {
             case '0':
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
                 lexer->state = VALID_INT_ZERO;
@@ -335,6 +339,7 @@ Token get_next_token(Lexer *lexer) {
             case '.':
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
                 lexer->state = DOT;
@@ -406,6 +411,7 @@ Token get_next_token(Lexer *lexer) {
 
                     check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                     if (check != ERR_OK) {
+                        fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                         return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                     }
                     lexer->state = VALID_ID;
@@ -414,12 +420,14 @@ Token get_next_token(Lexer *lexer) {
 
                     check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                     if (check != ERR_OK) {
+                        fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                         return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                     }
                     lexer->state = VALID_INT;
 
                 } else {
                     // pokud jsme došli až sem, neexistuje pro daný vstup přechod a tudíž se jedná o nepodporvaný znak
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 }
                 break;
@@ -551,9 +559,11 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = INV_MAIN_ANNOT_1;
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -563,9 +573,11 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = INV_MAIN_ANNOT_2;
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -575,9 +587,11 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = INV_MAIN_ANNOT_3;
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -587,9 +601,11 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = VALID_ANNOT_MAIN;
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -610,6 +626,7 @@ Token get_next_token(Lexer *lexer) {
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -620,6 +637,7 @@ Token get_next_token(Lexer *lexer) {
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
@@ -649,11 +667,13 @@ Token get_next_token(Lexer *lexer) {
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_INT;
             } else if (input != '_') {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -674,6 +694,7 @@ Token get_next_token(Lexer *lexer) {
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -684,6 +705,7 @@ Token get_next_token(Lexer *lexer) {
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
@@ -692,10 +714,12 @@ Token get_next_token(Lexer *lexer) {
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
             } else if (('0' <= input && input <= '9') || input == '_') {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
 
             } else {
@@ -716,6 +740,7 @@ Token get_next_token(Lexer *lexer) {
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -735,6 +760,7 @@ Token get_next_token(Lexer *lexer) {
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -743,11 +769,13 @@ Token get_next_token(Lexer *lexer) {
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE;
             } else if (input != '_') {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -756,11 +784,13 @@ Token get_next_token(Lexer *lexer) {
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE_EXP;
             } else if (input != '_') {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -769,11 +799,13 @@ Token get_next_token(Lexer *lexer) {
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE;
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -784,11 +816,13 @@ Token get_next_token(Lexer *lexer) {
             } else if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE_EXP;
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -797,11 +831,13 @@ Token get_next_token(Lexer *lexer) {
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE_EXP;
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -820,6 +856,7 @@ Token get_next_token(Lexer *lexer) {
 
             check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
             if (check != ERR_OK) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -835,8 +872,10 @@ Token get_next_token(Lexer *lexer) {
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 ;
             }
@@ -846,11 +885,13 @@ Token get_next_token(Lexer *lexer) {
             } else if (input == '\\') {
                 lexer->state = INV_STR_2;
             } else if (input == '\n' || input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else {
                 lexer->state = INV_STR_1;
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -872,8 +913,10 @@ Token get_next_token(Lexer *lexer) {
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 ;
             }
@@ -886,11 +929,13 @@ Token get_next_token(Lexer *lexer) {
                 }
 
                 if (input == EOF) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -907,16 +952,19 @@ Token get_next_token(Lexer *lexer) {
                 }
 
                 if (input == EOF) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -927,8 +975,10 @@ Token get_next_token(Lexer *lexer) {
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 ;
             }
@@ -943,21 +993,25 @@ Token get_next_token(Lexer *lexer) {
                 }
 
                 if (input == EOF) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), '"', &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -976,10 +1030,12 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = INV_STR_3;
                 check = append_char(&(lexer->lexem), resolved, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
 
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -991,8 +1047,10 @@ Token get_next_token(Lexer *lexer) {
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 ;
             }
@@ -1002,12 +1060,14 @@ Token get_next_token(Lexer *lexer) {
             } else if (input == '\\') {
                 lexer->state = INV_STR_2;
             } else if (input == '\n' || input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else {
                 lexer->state = INV_STR_1;
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -1019,8 +1079,10 @@ Token get_next_token(Lexer *lexer) {
                 // znak i tak přidáme, pro snazší nalezení chyby při ladění
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
                 ;
             }
@@ -1030,11 +1092,13 @@ Token get_next_token(Lexer *lexer) {
             } else if (input == '\\') {
                 lexer->state = INV_STR_2;
             } else if (input == '\n' || input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else {
 
                 check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
                 if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                     return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
                 }
             }
@@ -1057,6 +1121,7 @@ Token get_next_token(Lexer *lexer) {
 
         case MID_ML_COMM_0:
             if (input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else if (input == '\n') {
                 lexer->line++;
@@ -1070,6 +1135,7 @@ Token get_next_token(Lexer *lexer) {
 
         case MID_ML_COMM_1:
             if (input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else if (input == '\n') {
                 lexer->line++;
@@ -1084,6 +1150,7 @@ Token get_next_token(Lexer *lexer) {
 
         case MID_ML_COMM_2:
             if (input == EOF) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else if (input == '\n') {
                 lexer->line++;
@@ -1129,6 +1196,7 @@ Token get_next_token(Lexer *lexer) {
             } else if (input == '/') {
                 lexer->state = ONLY_WS_1;
             } else if (!(input == '\t' || input == ' ')) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
 
@@ -1139,6 +1207,7 @@ Token get_next_token(Lexer *lexer) {
             if (input == '/') {
                 lexer->state = ONLY_WS_2;
             } else {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             }
             break;
@@ -1154,6 +1223,7 @@ Token get_next_token(Lexer *lexer) {
 
         case NON_EMPTY_LINE_INV:
             if (lexer->tab_on_start) {
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                 return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
             } else {
 
@@ -1161,6 +1231,7 @@ Token get_next_token(Lexer *lexer) {
                 if (lexer->bracket_depth > 0) {
 
                     if (lexer->indent_count <= lexer->indent_stack.top->value) {
+                        fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                         return create_token(INDENT_ERROR, lexer->lexem, lexer->line);
                     }
                     lexer->indent_count = 0;

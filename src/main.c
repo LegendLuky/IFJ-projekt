@@ -27,7 +27,12 @@ int main() {
         return result;
     }
 
-    cg_generate_from_ast(ast); // pokud dosud nebyly nalezeny chyby ve zdrojovém kódu, můžeme vygenerovat cílový kód
+    result = cg_generate_from_ast(ast); // můžeme generovat cílový kód
+
+    // zkontrolujeme výsledek generování kódu (může nastat ERR_INTERNAL)
+    if (result != ERR_OK) {
+        return result;
+    }
 
     ast_free(ast); // nakonec uvolníme abstraktní syntaktický strom
 
