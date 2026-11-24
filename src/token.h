@@ -40,16 +40,17 @@ typedef enum {
     TOKEN_STRING_LITERAL, /**< Řetězcový literál */
 
     // Operátory a oddělovače
-    TOKEN_MAIN,      /**< Speciální anotace "@main" pro hlavní funkci */
-    TOKEN_DOT,       /**< Tečka "." pro import balíčku */
-    TOKEN_NOT,       /**< Vykřičník "!" pro negaci výrazu */
-    TOKEN_LBRACKET,  /**< Otevírací závorka */
-    TOKEN_RBRACKET,  /**< Uzavírací závorka */
-    TOKEN_COLON,     /**< Dvojtečka ":" pro určení typu */
-    TOKEN_SEMICOLON, /**< Středník ";", oddělovač příkazů */
-    TOKEN_ASSIGN,    /**< Operátor přiřazení "=" */
-    TOKEN_COMMA,     /**< Čárka "," pro oddělení parametrů */
-    TOKEN_EOL,       /**< Konec řádku (End of Line) */
+    TOKEN_MAIN,       /**< Speciální anotace "@main" pro hlavní funkci */
+    TOKEN_DOT,        /**< Tečka "." pro import balíčku */
+    TOKEN_NOT,        /**< Vykřičník "!" pro negaci výrazu */
+    TOKEN_LBRACKET,   /**< Otevírací závorka */
+    TOKEN_RBRACKET,   /**< Uzavírací závorka */
+    TOKEN_COLON,      /**< Dvojtečka ":" pro určení typu */
+    TOKEN_SEMICOLON,  /**< Středník ";", oddělovač příkazů */
+    TOKEN_ASSIGN,     /**< Operátor přiřazení "=" */
+    TOKEN_COMMA,      /**< Čárka "," pro oddělení parametrů */
+    TOKEN_UNDERSCORE, /**< Podtržítko "_" samotné mimo identifikátory a čísla */
+    TOKEN_EOL,        /**< Konec řádku (End of Line) */
 
     // Aritmetické operátory
     TOKEN_ADD, /**< Operátor sčítání "+" */
