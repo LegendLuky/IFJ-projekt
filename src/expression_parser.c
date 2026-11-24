@@ -252,6 +252,27 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
         // 1. Posun na zásobník (SHIFT)
         if (action == '<' || action == '=') {
 
+            // Volání funkce ve výrazu: ID()
+            if(action == '<' && current_token->type == TOKEN_IDENTIFIER && peek_next_token().type == TOKEN_LBRACKET) {
+
+                AstNode *call_node = NULL;
+                ErrorCode res = parse_function_call(&call_node);
+                if(res != ERR_OK) {
+                    result = res;
+                    goto cleanup;
+                }
+
+                PrecItem call_item = {.kind = EXPR, .type = TOKEN_EOF, .ast_node = call_node};
+                if(prec_stack_push(&stack, call_item) == false) {
+                    ast_free(call_node);
+                    goto cleanup;
+                }
+
+                continue;
+            }
+
+            
+            //Klasický výraz
             AstNode *node = NULL;
             
             // Vytvoření uzlů pro terminály (literály a identifikátory)

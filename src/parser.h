@@ -27,4 +27,7 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer);
  */
 Token parse_get_next_token(void);
 
+Token peek_next_token(void);
+ErrorCode parse_function_call(AstNode **out_node);
+
 #endif

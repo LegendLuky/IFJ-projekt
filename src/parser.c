@@ -54,11 +54,10 @@ static ErrorCode parse_assignment(AstNode **out_node);
 static ErrorCode parse_return_from_function(AstNode **out_node);
 static ErrorCode parse_if_statement(AstNode **out_node);
 static ErrorCode parse_while_statement(AstNode **out_node);
-static ErrorCode parse_function_call(AstNode **out_node);
-static ErrorCode parse_expression_or_call(AstNode **out_node);
+ErrorCode parse_function_call(AstNode **out_node);
 
 Token parse_get_next_token(void);
-static Token peek_next_token(void);
+Token peek_next_token(void);
 
 // Hlavní vstupní funkce parseru
 ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
@@ -79,7 +78,11 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 
         // Chyba z lexeru
         if (lexer_error != ERR_OK) {
+
+            fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
             res = lexer_error;
+        } else {
+            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
         }
     }
 
@@ -482,7 +485,7 @@ static ErrorCode parse_body(AstNode **out_node) {
 
     // Jednořádkové tělo -> zpracujeme výraz nebo volání funkce
     AstNode *expr_node = NULL;
-    ErrorCode res = parse_expression_or_call(&expr_node);
+    ErrorCode res = parse_expression(&current_token, &expr_node);
     if (res != ERR_OK) {
         return res;
     }
@@ -678,7 +681,7 @@ static ErrorCode parse_statement(AstNode **out_node) {
             AstNode *expression_node = NULL;
 
             // Precedenční parser zpracuje výraz nebo volání a postaví jeho AST strom
-            ErrorCode res = parse_expression_or_call(&expression_node);
+            ErrorCode res = parse_expression(&current_token, &expression_node);
             if (res != ERR_OK) {
                 return res;
             }
@@ -776,7 +779,7 @@ static ErrorCode parse_variable_definition(AstNode **out_node) {
     current_token = parse_get_next_token();
 
     AstNode *expression_node = NULL;
-    res = parse_expression_or_call(&expression_node);
+    res = parse_expression(&current_token, &expression_node);
     if (res != ERR_OK) {
         free(var_name);
         return res;
@@ -868,7 +871,7 @@ static ErrorCode parse_assignment(AstNode **out_node) {
 
     AstNode *expression_node = NULL;
     // Může následovat výraz nebo volání funkce
-    ErrorCode res = parse_expression_or_call(&expression_node);
+    ErrorCode res = parse_expression(&current_token, &expression_node);
     if (res != ERR_OK) {
         free(var_name);
         return res;
@@ -915,7 +918,7 @@ static ErrorCode parse_return_from_function(AstNode **out_node) {
 
     // Jinak za return následuje výraz
     AstNode *expression_node = NULL;
-    ErrorCode res = parse_expression_or_call(&expression_node);
+    ErrorCode res = parse_expression(&current_token, &expression_node);
     if (res != ERR_OK) {
         ast_free(node);
         return res;
@@ -1066,7 +1069,7 @@ static ErrorCode parse_while_statement(AstNode **out_node) {
  * @param out_node Výstupní ukazatel na uzel volání funkce (value: jméno funkce, left: zřetězený seznam argumentů)
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
-static ErrorCode parse_function_call(AstNode **out_node) {
+ErrorCode parse_function_call(AstNode **out_node) {
     int line = current_token.line;
 
     // Uložíme jméno funkce
@@ -1136,18 +1139,6 @@ static ErrorCode parse_function_call(AstNode **out_node) {
     return ERR_OK;
 }
 
-/**
- * @brief Rozliší volání funkce (IDENTIFIER()) od výrazu
- * @param out_node Výstupní ukazatel na kořenový uzel AST volání funkce (AST_CALL) nebo výrazu
- * @return ERR_OK při úspěchu, jinak chybový kód
- */
-static ErrorCode parse_expression_or_call(AstNode **out_node) {
-    if (current_token.type == TOKEN_IDENTIFIER && peek_next_token().type == TOKEN_LBRACKET) {
-        // Pokud za identifikátorem následuje závorka -> jedná se o volání funkce
-        return parse_function_call(out_node);
-    }
-    return parse_expression(&current_token, out_node);
-}
 
 // Interní funkce pro získání dalšího tokenu s kontrolou erroru z lexeru
 Token parse_get_next_token(void) {
@@ -1159,8 +1150,8 @@ Token parse_get_next_token(void) {
     // Pokud máme načtený token dopředu, vrátíme ho
     if (is_token_peeked == true) {
         is_token_peeked = false;
-        Token token = lookahead_token; // zkopírujeme token
-        lookahead_token.value = NULL;  // lookahead už hodnotu nevlastní
+        Token token = lookahead_token;      // zkopírujeme token
+        lookahead_token.value = NULL;       // lookahead už hodnotu nevlastní
         return token;
     }
 
@@ -1183,7 +1174,7 @@ Token parse_get_next_token(void) {
  * @brief Nahlédne na následující token bez jeho zpracování
  * @return Následující token uložený v lookahead bufferu
  */
-static Token peek_next_token(void) {
+Token peek_next_token(void) {
 
     // Kontrola zda nemáme uloženej token z minulého nahlédnutí
     if (is_token_peeked == false) {
