@@ -1160,7 +1160,9 @@ Token get_next_token(Lexer *lexer) {
                 ungetc(input, stdin);
                 if (lexer->bracket_depth > 0) {
 
-                    if (lexer->indent_count <= lexer->indent_stack.top->value) {
+                    if ((lexer->indent_count < lexer->indent_stack.top->value) ||
+                        (lexer->indent_count == lexer->indent_stack.top->value && input != ')')) {
+                        fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
                         return create_token(INDENT_ERROR, lexer->lexem, lexer->line);
                     }
                     lexer->indent_count = 0;
