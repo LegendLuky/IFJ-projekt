@@ -60,7 +60,9 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
     if (stack->top >= MAX_STACK - 1) {
         return false;
     }
-    stack->items[++(stack->top)] = item;
+
+    stack->top = stack->top + 1;
+    stack->items[stack->top] = item;
     return true;
 }
 
@@ -70,7 +72,10 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
  * @return Odebraný prvek z vrcholu zásobníku
  */
 static PrecItem prec_stack_pop(PrecStack *stack) {
-    return stack->items[(stack->top)--];
+    PrecItem top_item = stack->items[stack->top];
+    stack->top = stack->top - 1;
+
+    return top_item;
 }
 
 /**

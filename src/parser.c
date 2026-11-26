@@ -99,8 +99,7 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 }
 
 /**
- * @brief Zpracuje počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>, vytvoří kořenový uzel
- * AST_PROGRAM
+ * @brief Zpracuje počáteční pravidlo gramatiky: <PROGRAM> -> <PROLOG> <FUNCTION_LIST>, vytvoří kořenový uzel AST_PROGRAM
  * @param out_ast Výstupní ukazatel na kořenový uzel celého programu (left: seznam funkcí)
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
@@ -641,9 +640,11 @@ static ErrorCode parse_statement_next(AstNode **out_list) {
             return res;
         }
 
-        if (next_statement != NULL) {
-            ast_list_append(out_list, next_statement);
+        // Po ukončení bloku (if/while) už musí následovat platný příkaz (nebo konec bloku)
+        if (next_statement == NULL) {
+            return ERR_SYNTAX;
         }
+        ast_list_append(out_list, next_statement);
 
         return parse_statement_next(out_list);
     }
