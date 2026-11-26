@@ -27,7 +27,17 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer);
  */
 Token parse_get_next_token(void);
 
+/**
+ * @brief Nahlédne na následující token bez jeho zpracování
+ * @return Následující token uložený v lookahead bufferu
+ */
 Token peek_next_token(void);
+
+/**
+ * @brief Zpracuje volání funkce (IDENTIFIER(<ARGUMENT_LIST>)) a vytvoří uzel AST_CALL
+ * @param out_node Výstupní ukazatel na uzel volání funkce (value: jméno funkce, left: zřetězený seznam argumentů)
+ * @return ERR_OK při úspěchu, jinak chybový kód
+ */
 ErrorCode parse_function_call(AstNode **out_node);
 
 #endif

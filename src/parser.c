@@ -54,15 +54,12 @@ static ErrorCode parse_assignment(AstNode **out_node);
 static ErrorCode parse_return_from_function(AstNode **out_node);
 static ErrorCode parse_if_statement(AstNode **out_node);
 static ErrorCode parse_while_statement(AstNode **out_node);
-ErrorCode parse_function_call(AstNode **out_node);
 
-Token parse_get_next_token(void);
-Token peek_next_token(void);
 
 // Hlavní vstupní funkce parseru
 ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 
-    // Nastavení globálních promněnných
+    // Nastavení globálních proměnných
     lexer_error = ERR_OK;
     is_token_peeked = false;
     current_lexer = lexer;
@@ -73,18 +70,20 @@ ErrorCode parse(AstNode **out_ast, Lexer *lexer) {
 
     ErrorCode res = parse_program(out_ast);
 
-    // Nastala chyba
-    if (res != ERR_OK) {
-
-        // Chyba z lexeru
-        if (lexer_error != ERR_OK) {
-
-            fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
-            res = lexer_error;
-        } else {
-            fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
+    if (lexer_error != ERR_OK) {
+        // Chyba ze scanneru má přednost před chybou parseru
+        if (res == ERR_OK && out_ast != NULL && *out_ast != NULL) {
+            // Parser sestavil AST před odhalením lexikální chyby, takže ho musíme uvolnit
+            ast_free(*out_ast);
+            *out_ast = NULL;
         }
+        fprintf(stderr, "Lexikalni chyba na radku %d (token type: %d)\n", current_token.line, current_token.type);
+        res = lexer_error;
+
+    } else if (res != ERR_OK) {
+        fprintf(stderr, "Syntakticka chyba (kod %d) na radku %d u tokenu typu %d\n", res, current_token.line, current_token.type);
     }
+
 
     // úklid hodnot tokenů
     free(current_token.value);
@@ -167,9 +166,11 @@ static ErrorCode parse_prolog(void) {
     }
     current_token = parse_get_next_token();
 
-    // Přeskočení EOL za importem
+    // Kontrola EOL nebo EOF za importem
     if (current_token.type == TOKEN_EOL) {
         current_token = parse_get_next_token();
+    } else if (current_token.type != TOKEN_EOF) {
+        return ERR_SYNTAX;
     }
 
     return ERR_OK;
@@ -471,7 +472,7 @@ static ErrorCode parse_parameter(AstNode **out_node) {
 
 /**
  * @brief Zpracuje tělo funkce: víceřádkový blok, jednořádkový výraz nebo volání funkce
- * @param out_node Výstupní ukazatel na uzel těla funkce (AST_BLOCK, AST_CALL nebo výraz)
+ * @param out_node Výstupní ukazatel na uzel těla funkce AST_BLOCK
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
 static ErrorCode parse_body(AstNode **out_node) {
@@ -505,7 +506,7 @@ static ErrorCode parse_body(AstNode **out_node) {
 
     AstNode *block_node = ast_new(AST_BLOCK, line);
     if (block_node == NULL) {
-        ast_free(stmt_node); // uvolní i expr_node přes return_node->left
+        ast_free(stmt_node);
         return ERR_INTERNAL;
     }
     block_node->left = stmt_node;
@@ -700,7 +701,7 @@ static ErrorCode parse_statement(AstNode **out_node) {
             return ERR_OK;
         }
 
-    // Pokud řádek začíná přímo číslem, řetězcem otevřenou závorkou nebo bin operátorem
+    // Pokud řádek začíná přímo číslem, řetězcem otevřenou závorkou nebo un operátorem
     case TOKEN_SUB:
     case TOKEN_INT_LITERAL:
     case TOKEN_DOUBLE_LITERAL:
@@ -743,7 +744,7 @@ static ErrorCode parse_statement(AstNode **out_node) {
 }
 
 /**
- * @brief Zpracuje definici proměnné: (val|var) id[: <VARIABLE_TYPE>] = <EXPRESSION|CALL>
+ * @brief Zpracuje definici proměnné: (val|var) id[: <VARIABLE_TYPE>] = <EXPRESSION>
  * Vytvoří uzel AST_VAR_DEF nebo AST_VAL_DEF
  * @param out_node Výstupní ukazatel na vytvořený uzel definice proměnné (left: výraz nebo volání)
  * @return ERR_OK při úspěchu, jinak chybový kód
@@ -849,7 +850,7 @@ static ErrorCode parse_parameter_type(DataType *out_type) {
 }
 
 /**
- * @brief Zpracuje příkaz přiřazení do proměnné (IDENTIFIER = <EXPRESSION | CALL>), vytvoří uzel AST_ASSIGN
+ * @brief Zpracuje příkaz přiřazení do proměnné (IDENTIFIER = <EXPRESSION>), vytvoří uzel AST_ASSIGN
  * @param out_node Výstupní ukazatel na vytvořený uzel přiřazení (value: jméno proměnné, left: pravá strana)
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
@@ -891,7 +892,7 @@ static ErrorCode parse_assignment(AstNode **out_node) {
 }
 
 /**
- * @brief Zpracuje návrat z funkce (return [<EXPRESSION | CALL>]), vytvoří uzel AST_RETURN
+ * @brief Zpracuje návrat z funkce (return <EXPRESSION>), vytvoří uzel AST_RETURN
  * @param out_node Výstupní ukazatel na uzel return (left: výraz / volání, NULL u samostatného return)
  * @return ERR_OK při úspěchu, jinak chybový kód
  */
@@ -1064,11 +1065,7 @@ static ErrorCode parse_while_statement(AstNode **out_node) {
     return ERR_OK;
 }
 
-/**
- * @brief Zpracuje volání funkce (IDENTIFIER(<ARGUMENT_LIST>)) a vytvoří uzel AST_CALL
- * @param out_node Výstupní ukazatel na uzel volání funkce (value: jméno funkce, left: zřetězený seznam argumentů)
- * @return ERR_OK při úspěchu, jinak chybový kód
- */
+// Zpracuje volání funkce (IDENTIFIER(<ARGUMENT_LIST>))
 ErrorCode parse_function_call(AstNode **out_node) {
     int line = current_token.line;
 
@@ -1170,13 +1167,10 @@ Token parse_get_next_token(void) {
     return token;
 }
 
-/**
- * @brief Nahlédne na následující token bez jeho zpracování
- * @return Následující token uložený v lookahead bufferu
- */
+// Nahlédne na následující token
 Token peek_next_token(void) {
 
-    // Kontrola zda nemáme uloženej token z minulého nahlédnutí
+    // Kontrola zda nemáme uložený token z minulého nahlédnutí
     if (is_token_peeked == false) {
         // Pokud ne -> čteme přímo z lexeru, parse_get_next_token by uvolnil current_token
         lookahead_token = get_next_token(current_lexer);
@@ -1193,6 +1187,6 @@ Token peek_next_token(void) {
         is_token_peeked = true;
     }
 
-    // Pokud ano -> vrátíme ten samý token (je možno nahlédneut pouze o jeden token dopředu)
+    // Pokud ano -> vrátíme ten samý token (je možno nahlédnout pouze o jeden token dopředu)
     return lookahead_token;
 }
