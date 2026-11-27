@@ -5,5 +5,5 @@ import ifj26.*
     val y = 2.5
     val z = x / y
 
-    print(toStr(z))
+    print(z)
     print("\n")

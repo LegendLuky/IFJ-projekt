@@ -7,15 +7,10 @@
 
 #define _POSIX_C_SOURCE 200809L // kvůli používání strdup
 #include "symtable.h"
-#include "temp_hash.h"
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-
-/*****************************************************************************
- * TODO: časem udělat jinou hash funkci
- *****************************************************************************/
 
 // ############################################################
 // #                                                          #
@@ -36,6 +31,14 @@ static void inc_data_count(TTable *table);
  * @param table Tabulka symbolů
  */
 static void dec_data_count(TTable *table);
+
+/**
+ * @brief Převede klíč ve formě řetězce na číslo
+ * @param *key Klíč, pro který se bude počítat hash
+ * @param len Délka klíče
+ * @return Vrátí hash zadaného klíče
+ */
+static uint32_t bkdr_hash(const uint8_t *key, size_t len);
 
 /**
  * @brief Vytvoří novou tabulku s větší kapacitou a provede přehashování symbolů
@@ -65,6 +68,22 @@ static void inc_data_count(TTable *table) { table->data_count++; }
 
 static void dec_data_count(TTable *table) { table->data_count--; }
 
+static uint32_t bkdr_hash(const uint8_t *key, size_t len) {
+
+    if (key == NULL) {
+        return 0;
+    }
+
+    uint32_t seed = 131;
+    uint32_t hash = 0;
+
+    for (size_t i = 0; i < len; i++) {
+        hash = (hash * seed) + (*key);
+    }
+
+    return hash;
+}
+
 static TTable *modify_table_size(TTable *table, int new_capacity) {
     // kontrola zda pracujeme s platnou tabulkou
     if (table == NULL) {
@@ -91,7 +110,7 @@ static TTable *modify_table_size(TTable *table, int new_capacity) {
             // uložíme se aktuální klíč
             char *key = table->data[index].key;
             // spočítáme jeho nový hash
-            unsigned int new_index = murmur3_32((const uint8_t *)key, strlen(key), 0) % new_capacity;
+            unsigned int new_index = bkdr_hash((const uint8_t *)key, strlen(key)) % new_capacity;
 
             // pokud je daný index již obsazený, hledáme jiný podle pravidla
             // implicitního zřetězení
@@ -161,7 +180,7 @@ static int insert_check(TTable **table_addr, char *key) {
         return TABLE_ERR_DUPLICATE;
     }
 
-    unsigned int index = murmur3_32((const uint8_t *)key, strlen(key), 0) % table->capacity;
+    unsigned int index = bkdr_hash((const uint8_t *)key, strlen(key)) % table->capacity;
 
     // pokud je daný index již obsazený
     while (table->data[index].state == TAKEN) {
@@ -253,7 +272,7 @@ int search_symbol(TTable *table, char *key) {
         return TABLE_ERR_INVALID_ARG;
     }
 
-    unsigned int index = murmur3_32((const uint8_t *)key, strlen(key), 0) % table->capacity;
+    unsigned int index = bkdr_hash((const uint8_t *)key, strlen(key)) % table->capacity;
 
     unsigned int start_index = index; // uložíme si počáteční pozici
 
