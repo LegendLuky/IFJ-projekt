@@ -1,3 +1,16 @@
+#Tyto testy jsou 100% AI generated, zde jsou dva prompty, které tomuto předcházely, než se skript dostal do své finální formy.
+
+#PROMPT 1:
+#Zdravím, udělej hodně komplexních E2E testů celého tohoto překladače i s návodem jak je spustit, 
+#testuj mnoho případů i hodne edge cases a dej si na tom opravdu hodně záležet. Testuj verzi bež ŽÁDNÝCH rozšíření, 
+#pouze absolutně základní, takže rozšíření ignoruj. Musí to být spustitelné na WSL. Udělej to velmi snadno spustitelné. 
+#Musí to vyjít na jeden zadarmo limit tokenů. Takže ať to zvládneš za tento jeden prompt s basic plánem claude. 
+#Výstup (chybový kód) 0 považujeme interně za ERR_OK, tedy vše proběhlo v pořádku.
+
+#PROMPT 2:
+#Doplň tyto testy o testování rozšíření FUNEXP, stávající testy které jsou v nesouladu s rozšířením FUNEXP odstraň nebo pozměň, 
+#aby ho podporovaly, a doplň dodatečné testy, které ho budou testovat. Krom toho tak testy kompletně zachovej.
+
 #!/usr/bin/env bash
 # =============================================================================
 # IFJ26 -> IFJcode26  E2E testy (základní zadání + rozšíření FUNEXP)

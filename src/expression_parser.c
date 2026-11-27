@@ -60,7 +60,9 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
     if (stack->top >= MAX_STACK - 1) {
         return false;
     }
-    stack->items[++(stack->top)] = item;
+
+    stack->top = stack->top + 1;
+    stack->items[stack->top] = item;
     return true;
 }
 
@@ -70,7 +72,10 @@ static bool prec_stack_push(PrecStack *stack, PrecItem item) {
  * @return Odebraný prvek z vrcholu zásobníku
  */
 static PrecItem prec_stack_pop(PrecStack *stack) {
-    return stack->items[(stack->top)--];
+    PrecItem top_item = stack->items[stack->top];
+    stack->top = stack->top - 1;
+
+    return top_item;
 }
 
 /**
@@ -106,11 +111,6 @@ typedef enum {
 
 // Precedenční tabulka
 
-// Pro kombinaci $ a ')' nebo $ a '$' je nastavena akce K.
-// Pokud při vyhodnocování argumentu funkce (např. foo(a, b)) narazíme na pravou závorku ')' 
-// nebo čárku ',', precedenční parser to vyhodnotí jako konec výrazu. Akce 'K' zkontroluje, 
-// že na zásobníku zůstal jediný zredukovaný výraz EXPR, a vrátí řízení rekurzivnímu parseru.
-
 //     |   i      u-     * /      + -       rel         (       )       $
 // _________________________________________________________________________
 // i   |   E      E       >        >         >          E       >       >
@@ -119,7 +119,7 @@ typedef enum {
 // + - |   <      <       <        >         >          <       >       >
 // rel |   <      <       <        <         E          <       >       >
 // (   |   <      <       <        <         <          <       =       E
-// )   |   <      E       >        >         >          E       >       >
+// )   |   E      E       >        >         >          E       >       >
 // $   |   <      <       <        <         <          <       OK      OK
 
 static const char prec_table[8][8] = {
@@ -129,7 +129,7 @@ static const char prec_table[8][8] = {
     { '<', '<', '<', '>', '>', '<', '>', '>' },
     { '<', '<', '<', '<', 'E', '<', '>', '>' },
     { '<', '<', '<', '<', '<', '<', '=', 'E' },
-    { '<', 'E', '>', '>', '>', 'E', '>', '>' },
+    { 'E', 'E', '>', '>', '>', 'E', '>', '>' },
     { '<', '<', '<', '<', '<', '<', 'K', 'K' }
 };
 
@@ -265,6 +265,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
                 PrecItem call_item = {.kind = EXPR, .type = TOKEN_EOF, .ast_node = call_node};
                 if(prec_stack_push(&stack, call_item) == false) {
                     ast_free(call_node);
+                    result = ERR_INTERNAL;
                     goto cleanup;
                 }
 
@@ -303,6 +304,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             PrecItem new_item = {.kind = TOKEN, .type = input_type, .ast_node = node};
             if (prec_stack_push(&stack, new_item) == false) {
                 ast_free(node);
+                result = ERR_INTERNAL;
                 goto cleanup;
             }
 
@@ -406,6 +408,7 @@ ErrorCode parse_expression(Token *current_token, AstNode **out_node) {
             PrecItem expr_item = {.kind = EXPR, .type = TOKEN_EOF, .ast_node = new_ast_node};
             if (prec_stack_push(&stack, expr_item) == false) {
                 ast_free(new_ast_node);
+                result = ERR_INTERNAL;
                 goto cleanup;
             }
     

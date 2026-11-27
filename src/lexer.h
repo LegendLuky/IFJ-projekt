@@ -25,7 +25,6 @@ typedef enum {
     INV_DOUBLE_1,       /**< Neplatný double */
     INV_DOUBLE_2,       /**< Neplatný double */
     INV_DOUBLE_3,       /**< Neplatný double */
-    INV_DOUBLE_4,       /**< Neplatný double */
     INV_STR_0,          /**< Neplatný string */
     INV_STR_1,          /**< Neplatný string */
     INV_STR_2,          /**< Neplatný string */

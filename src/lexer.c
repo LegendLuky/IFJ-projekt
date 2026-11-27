@@ -780,21 +780,6 @@ Token get_next_token(Lexer *lexer) {
             }
             break;
 
-        case INV_DOUBLE_4:
-            if ('0' <= input && input <= '9') {
-                lexer->state = VALID_DOUBLE_EXP;
-            } else if (input != '_') {
-                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
-                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
-            }
-
-            check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
-            if (check != ERR_OK) {
-                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
-                return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
-            }
-            break;
-
         case INV_DOUBLE_0:
             if ('0' <= input && input <= '9') {
                 lexer->state = VALID_DOUBLE;
@@ -848,7 +833,7 @@ Token get_next_token(Lexer *lexer) {
                 lexer->state = INV_DOUBLE_3;
             } else if (input == 'd' || input == 'D') {
                 lexer->state = VALID_DOUBLE_SUFFIX;
-            } else if (!(('0' <= input && input <= '9') || (input == '_'))) {
+            } else if (!('0' <= input && input <= '9')) {
                 ungetc(input, stdin); // vrátíme poslední načtený znak do vstupního proudu
                 lexer->state = START;
                 return create_token(TOKEN_DOUBLE_LITERAL, lexer->lexem, lexer->line);
@@ -942,6 +927,18 @@ Token get_next_token(Lexer *lexer) {
             break;
 
         case INV_ML_STR_1:
+        if (!(0 <= input && input <= 127) &&
+                input != EOF) { // pokud přečtený znak má hodnotu mimo 0-127, jedná se o znak mimo standardní ascii
+                // znak i tak přidáme, pro snazší nalezení chyby při ladění
+                check = append_char(&(lexer->lexem), input, &(lexer->lexem_size));
+                if (check != ERR_OK) {
+                    fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
+                    return create_token(INTERNAL_ERROR, lexer->lexem, lexer->line);
+                }
+                fprintf(stderr, "Chyba u lexému: %s\n", lexer->lexem);
+                return create_token(TOKEN_ERROR, lexer->lexem, lexer->line);
+                ;
+            }
             if (input == '"') {
                 lexer->state = INV_ML_STR_2;
             } else {
